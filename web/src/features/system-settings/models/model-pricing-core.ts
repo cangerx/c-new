@@ -44,6 +44,7 @@ export const createModelPricingSchema = (t: (key: string) => string) =>
   z.object({
     name: z.string().min(1, t('Model name is required')),
     price: z.string().optional(),
+    videoPrice: z.string().optional(),
     ratio: z.string().optional(),
     cacheRatio: z.string().optional(),
     createCacheRatio: z.string().optional(),
@@ -57,7 +58,11 @@ export type ModelPricingFormValues = z.infer<
   ReturnType<typeof createModelPricingSchema>
 >
 
-export type PricingMode = 'per-token' | 'per-request' | 'tiered_expr'
+export type PricingMode =
+  | 'per-token'
+  | 'per-request'
+  | 'video-per-request'
+  | 'tiered_expr'
 
 export type LaneKey =
   | 'completion'
@@ -71,6 +76,7 @@ export type ModelRatioData = {
   pluginBillingExpr?: Record<string, string>
   name: string
   price?: string
+  videoPrice?: string
   ratio?: string
   cacheRatio?: string
   createCacheRatio?: string
@@ -297,6 +303,16 @@ export function buildPreviewRows(
           : t('Empty'),
       },
       ...pricingAdjustmentRows(billingDetails, t),
+    ]
+  }
+
+  if (mode === 'video-per-request') {
+    return [
+      {
+        key: 'videoPrice',
+        label: 'VideoModelPrice',
+        value: values.videoPrice || t('Empty'),
+      },
     ]
   }
 

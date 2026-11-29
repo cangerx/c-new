@@ -260,7 +260,9 @@ export const ModelPricingEditorPanel = forwardRef<
       editData.audioCompletionRatio,
     ].some(hasValue)
   let initialPricingMode: PricingMode = 'tiered_expr'
-  if (editData?.billingMode !== 'tiered_expr' && hasLegacyPricing) {
+  if (editData?.billingMode === 'video-per-request') {
+    initialPricingMode = 'video-per-request'
+  } else if (editData?.billingMode !== 'tiered_expr' && hasLegacyPricing) {
     initialPricingMode = hasValue(editData?.price) ? 'per-request' : 'per-token'
   }
   const initialBillingExpr =
@@ -273,6 +275,7 @@ export const ModelPricingEditorPanel = forwardRef<
     defaultValues: {
       name: '',
       price: '',
+      videoPrice: '',
       ratio: '',
       cacheRatio: '',
       createCacheRatio: '',
@@ -370,6 +373,7 @@ export const ModelPricingEditorPanel = forwardRef<
       form.reset({
         name: editData.name,
         price: editData.price || '',
+        videoPrice: editData.videoPrice || '',
         ratio: editData.ratio || '',
         cacheRatio: editData.cacheRatio || '',
         createCacheRatio: editData.createCacheRatio || '',
@@ -385,6 +389,7 @@ export const ModelPricingEditorPanel = forwardRef<
       form.reset({
         name: '',
         price: '',
+        videoPrice: '',
         ratio: '',
         cacheRatio: '',
         createCacheRatio: '',
@@ -408,7 +413,7 @@ export const ModelPricingEditorPanel = forwardRef<
   useEffect(() => {
     if (!editData) return
     if (editData.billingMode === 'tiered_expr') return
-    if (editData.price || editData.ratio) return
+    if (editData.price || editData.videoPrice || editData.ratio) return
 
     const schema = taskUsageSchema
     if (!schema || Object.keys(schema).length === 0) return
@@ -598,8 +603,9 @@ export const ModelPricingEditorPanel = forwardRef<
   const warnings = useMemo(() => {
     const nextWarnings: string[] = []
     const hasConflict =
-      !!editData?.price &&
+      (!!editData?.price || !!editData?.videoPrice) &&
       [
+        editData.price && editData.videoPrice,
         editData.ratio,
         editData.completionRatio,
         editData.cacheRatio,
@@ -697,6 +703,7 @@ export const ModelPricingEditorPanel = forwardRef<
           : {}),
         billingMode: pricingMode,
         price: values.price || '',
+        videoPrice: values.videoPrice || '',
         ratio: values.ratio || '',
         cacheRatio: values.cacheRatio || '',
         createCacheRatio: values.createCacheRatio || '',
@@ -973,6 +980,9 @@ export const ModelPricingEditorPanel = forwardRef<
                       <TabsTrigger value='tiered_expr'>
                         {t('Expression')}
                       </TabsTrigger>
+                      <TabsTrigger value='video-per-request'>
+                        {t('Video per-request')}
+                      </TabsTrigger>
                       <TabsTrigger value='per-token'>
                         {t('Per-token (deprecated)')}
                       </TabsTrigger>
@@ -981,7 +991,8 @@ export const ModelPricingEditorPanel = forwardRef<
                       </TabsTrigger>
                     </TabsList>
 
-                    {pricingMode !== 'tiered_expr' && (
+                    {pricingMode !== 'tiered_expr' &&
+                      pricingMode !== 'video-per-request' && (
                       <Alert className='border-amber-500/40 bg-amber-500/10 p-4 text-amber-900 dark:text-amber-100'>
                         <AlertTriangle aria-hidden='true' className='size-5' />
                         <AlertDescription className='space-y-3 text-sm text-inherit'>
@@ -1016,7 +1027,9 @@ export const ModelPricingEditorPanel = forwardRef<
                         </AlertDescription>
                       </Alert>
                     )}
-                    {(pricingMode !== 'tiered_expr' || wasConverted) && (
+                    {((pricingMode !== 'tiered_expr' &&
+                      pricingMode !== 'video-per-request') ||
+                    wasConverted) && (
                       <p className='text-muted-foreground text-xs'>
                         {t(
                           'After conversion, expression reservation and rounding rules apply. Effective unit prices are preserved; individual rounded charges may differ.'
@@ -1164,6 +1177,47 @@ export const ModelPricingEditorPanel = forwardRef<
                                 <FormDescription>
                                   {t(
                                     'Cost in {{currency}} per request, regardless of tokens used.',
+                                    { currency: currency.label }
+                                  )}
+                                </FormDescription>
+                                <FormMessage />
+                              </Field>
+                            </FormItem>
+                          )}
+                        />
+                      </FieldGroup>
+                    </TabsContent>
+
+                    <TabsContent value='video-per-request' className='pt-0'>
+                      <FieldGroup className='gap-5'>
+                        <FormField
+                          control={form.control}
+                          name='videoPrice'
+                          render={({ field }) => (
+                            <FormItem className='contents'>
+                              <Field>
+                                <FormLabel>{t('Video fixed price')}</FormLabel>
+                                <InputGroup className='has-[[data-pricing-error]]:h-auto has-[[data-pricing-error]]:flex-wrap'>
+                                  <InputGroupAddon>
+                                    {currency.symbol}
+                                  </InputGroupAddon>
+                                  <FormControl>
+                                    <PricingAmountInput
+                                      {...field}
+                                      value={field.value ?? ''}
+                                      currency={currency}
+                                      grouped
+                                      placeholder='0.10'
+                                      onChange={field.onChange}
+                                    />
+                                  </FormControl>
+                                  <InputGroupAddon align='inline-end'>
+                                    {t('per video request')}
+                                  </InputGroupAddon>
+                                </InputGroup>
+                                <FormDescription>
+                                  {t(
+                                    'Cost in {{currency}} per video request, without duration or resolution multipliers.',
                                     { currency: currency.label }
                                   )}
                                 </FormDescription>

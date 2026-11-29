@@ -36,6 +36,7 @@ import type { ModelPricingEntry } from './api'
 
 export const PRICING_KEYS = [
   'ModelPrice',
+  'VideoModelPrice',
   'ModelRatio',
   'CompletionRatio',
   'CacheRatio',
@@ -83,7 +84,8 @@ export function modelPricingDisplay(
     model_name: entry.model_name,
     enable_groups: [],
     quota_type:
-      values.ModelPrice !== undefined &&
+      (values.ModelPrice !== undefined ||
+        values.VideoModelPrice !== undefined) &&
       values['billing_setting.billing_mode'] !== 'tiered_expr'
         ? 1
         : 0,
@@ -91,6 +93,10 @@ export function modelPricingDisplay(
     completion_ratio: Number(values.CompletionRatio ?? Number.NaN),
     model_price:
       values.ModelPrice === undefined ? undefined : Number(values.ModelPrice),
+    video_model_price:
+      values.VideoModelPrice === undefined
+        ? undefined
+        : Number(values.VideoModelPrice),
     cache_ratio:
       values.CacheRatio === undefined || Number(values.CacheRatio) === 1
         ? undefined
@@ -135,6 +141,7 @@ export function modelPricingDisplay(
 
 export const pricingFieldMap = {
   price: 'ModelPrice',
+  videoPrice: 'VideoModelPrice',
   ratio: 'ModelRatio',
   completionRatio: 'CompletionRatio',
   cacheRatio: 'CacheRatio',
@@ -168,6 +175,7 @@ export function pricingOptions(
 export function pricingRows(options: PricingOptions): ModelPricingSnapshot[] {
   return buildModelSnapshots({
     modelPrice: options.ModelPrice,
+    videoModelPrice: options.VideoModelPrice,
     modelRatio: options.ModelRatio,
     completionRatio: options.CompletionRatio,
     cacheRatio: options.CacheRatio,
@@ -226,6 +234,7 @@ export function pricingRow(
   const row = pricingRows(options).find((entry) => entry.name === name)
   let billingMode: ModelRatioData['billingMode'] = 'per-token'
   if (row?.billingMode === 'tiered_expr') billingMode = 'tiered_expr'
+  else if (row?.videoPrice) billingMode = 'video-per-request'
   else if (row?.price) billingMode = 'per-request'
   return {
     ...row,
@@ -254,7 +263,9 @@ export function pricingFromDraft(data: ModelRatioData): PricingValues {
       data.billingMode === 'tiered_expr' ||
       (data.billingMode === 'per-request'
         ? key === 'ModelPrice'
-        : key !== 'ModelPrice')
+        : data.billingMode === 'video-per-request'
+          ? key === 'VideoModelPrice'
+          : key !== 'ModelPrice')
     ) {
       values[key] = number
     }

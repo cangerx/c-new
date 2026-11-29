@@ -40,7 +40,7 @@ export function ModelBillingModeBadge(props: ModelBillingModeBadgeProps) {
 
   if (isDynamicPricingModel(props.model)) {
     variant = 'warning'
-  } else if (labelKey === 'Token-based') {
+  } else if (labelKey === 'Token-based' || labelKey === 'Video per-request') {
     variant = 'info'
   }
 

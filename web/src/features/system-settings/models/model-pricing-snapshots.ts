@@ -24,6 +24,7 @@ import { formatPricingNumber } from './pricing-format'
 
 export type ModelPricingSnapshotInput = {
   modelPrice: string
+  videoModelPrice: string
   modelRatio: string
   cacheRatio: string
   createCacheRatio: string
@@ -40,6 +41,7 @@ export type ModelPricingSnapshot = {
   pluginBillingExpr?: Record<string, string>
   name: string
   price?: string
+  videoPrice?: string
   ratio?: string
   cacheRatio?: string
   createCacheRatio?: string
@@ -68,6 +70,7 @@ export const isBasePricingUnset = (snapshot?: ModelPricingSnapshot) =>
   !snapshot ||
   (snapshot.billingMode !== 'tiered_expr' &&
     !hasPricingValue(snapshot.price) &&
+    !hasPricingValue(snapshot.videoPrice) &&
     !hasPricingValue(snapshot.ratio))
 
 const toNumberOrNull = (value?: string) => {
@@ -85,8 +88,18 @@ const ratioToPrice = (ratio?: string, denominator?: string) => {
 
 export const getModeLabel = (mode?: string) => {
   if (mode === 'per-request') return 'Per-request (deprecated)'
+  if (mode === 'video-per-request') return 'Video per-request'
   if (mode === 'tiered_expr') return 'Expression'
   return 'Per-token (deprecated)'
+}
+
+export const getModeVariant = (
+  mode?: string
+): 'warning' | 'info' | 'success' => {
+  if (mode === 'per-request') return 'warning'
+  if (mode === 'video-per-request') return 'info'
+  if (mode === 'tiered_expr') return 'info'
+  return 'success'
 }
 
 const getExpressionSummary = (
@@ -110,6 +123,11 @@ export const getPriceSummary = (
   if (row.billingMode === 'per-request') {
     return row.price ? `$${row.price} / ${t('request')}` : t('Unset price')
   }
+  if (row.billingMode === 'video-per-request') {
+    return row.videoPrice
+      ? `$${row.videoPrice} / ${t('video request')}`
+      : t('Unset price')
+  }
 
   const inputPrice = ratioToPrice(row.ratio)
   if (!inputPrice) return t('Unset price')
@@ -128,6 +146,9 @@ export const getPriceDetail = (
   }
   if (row.billingMode === 'per-request') {
     return t('Fixed request price')
+  }
+  if (row.billingMode === 'video-per-request') {
+    return t('Fixed video request price')
   }
 
   const inputPrice = ratioToPrice(row.ratio)
@@ -149,6 +170,7 @@ export const getPriceDetail = (
 
 export const buildModelSnapshots = ({
   modelPrice,
+  videoModelPrice,
   modelRatio,
   cacheRatio,
   createCacheRatio,
@@ -163,6 +185,10 @@ export const buildModelSnapshots = ({
   const priceMap = safeJsonParse<Record<string, number>>(modelPrice, {
     fallback: {},
     context: 'model prices',
+  })
+  const videoPriceMap = safeJsonParse<Record<string, number>>(videoModelPrice, {
+    fallback: {},
+    context: 'video model prices',
   })
   const ratioMap = safeJsonParse<Record<string, number>>(modelRatio, {
     fallback: {},
@@ -218,6 +244,7 @@ export const buildModelSnapshots = ({
   const modelNames = new Set([
     ...pluginExpressionsByModel.keys(),
     ...Object.keys(priceMap),
+    ...Object.keys(videoPriceMap),
     ...Object.keys(ratioMap),
     ...Object.keys(cacheMap),
     ...Object.keys(createCacheMap),
@@ -231,6 +258,7 @@ export const buildModelSnapshots = ({
 
   return [...modelNames].map((name) => {
     const price = priceMap[name]?.toString() || ''
+    const videoPrice = videoPriceMap[name]?.toString() || ''
     const ratio = ratioMap[name]?.toString() || ''
     const cache = cacheMap[name]?.toString() || ''
     const createCache = createCacheMap[name]?.toString() || ''
@@ -251,6 +279,7 @@ export const buildModelSnapshots = ({
         billingExpr: pureExpr,
         requestRuleExpr,
         price,
+        videoPrice,
         ratio,
         cacheRatio: cache,
         createCacheRatio: createCache,
@@ -262,10 +291,18 @@ export const buildModelSnapshots = ({
       }
     }
 
+    let resolvedBillingMode = 'per-token'
+    if (videoPrice !== '') {
+      resolvedBillingMode = 'video-per-request'
+    } else if (price !== '') {
+      resolvedBillingMode = 'per-request'
+    }
+
     return {
       name,
       pluginBillingExpr: pluginExpressionsByModel.get(name),
       price,
+      videoPrice,
       ratio,
       cacheRatio: cache,
       createCacheRatio: createCache,
@@ -273,16 +310,16 @@ export const buildModelSnapshots = ({
       imageRatio: image,
       audioRatio: audio,
       audioCompletionRatio: audioCompletion,
-      billingMode: price !== '' ? 'per-request' : 'per-token',
+      billingMode: resolvedBillingMode,
       hasConflict:
-        price !== '' &&
-        (ratio !== '' ||
-          completion !== '' ||
-          cache !== '' ||
-          createCache !== '' ||
-          image !== '' ||
-          audio !== '' ||
-          audioCompletion !== ''),
+        [price, videoPrice, ratio].filter((value) => value !== '').length > 1 ||
+        ((price !== '' || videoPrice !== '') &&
+          (completion !== '' ||
+            cache !== '' ||
+            createCache !== '' ||
+            image !== '' ||
+            audio !== '' ||
+            audioCompletion !== '')),
     }
   })
 }
@@ -291,6 +328,7 @@ export const getSnapshotSignature = (snapshot?: ModelPricingSnapshot) => {
   if (!snapshot) return ''
   return JSON.stringify({
     price: snapshot.price || '',
+    videoPrice: snapshot.videoPrice || '',
     ratio: snapshot.ratio || '',
     cacheRatio: snapshot.cacheRatio || '',
     createCacheRatio: snapshot.createCacheRatio || '',

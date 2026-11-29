@@ -802,3 +802,42 @@ func (s *priceTestReservation) GetPreConsumedQuota() int { return s.held }
 func (s *priceTestReservation) Reserve(quota int) error  { s.held = max(s.held, quota); return nil }
 
 func (s *priceTestReservation) ReserveBeforeSubmit(quota int) error { return s.Reserve(quota) }
+
+func TestModelPriceHelperPerCallPrefersFixedVideoPrice(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	savedModelPrices := ratio_setting.ModelPrice2JSONString()
+	savedVideoModelPrices := ratio_setting.VideoModelPrice2JSONString()
+	t.Cleanup(func() {
+		require.NoError(t, ratio_setting.UpdateModelPriceByJSONString(savedModelPrices))
+		require.NoError(t, ratio_setting.UpdateVideoModelPriceByJSONString(savedVideoModelPrices))
+	})
+
+	require.NoError(t, ratio_setting.UpdateModelPriceByJSONString(`{"video-fixed-price":0.9}`))
+	require.NoError(t, ratio_setting.UpdateVideoModelPriceByJSONString(`{"video-fixed-price":0.25}`))
+
+	ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+	ctx.Set("group", "default")
+	info := &relaycommon.RelayInfo{
+		OriginModelName: "video-fixed-price",
+		UserGroup:       "default",
+		UsingGroup:      "default",
+	}
+
+	priceData, err := ModelPriceHelperPerCall(ctx, info)
+
+	require.NoError(t, err)
+	require.True(t, priceData.UsePrice)
+	require.True(t, priceData.UseVideoPrice)
+	require.Equal(t, 0.25, priceData.ModelPrice)
+	require.Equal(t, 125000, priceData.Quota)
+}
+
+func TestHasModelBillingConfigAcceptsFixedVideoPrice(t *testing.T) {
+	savedVideoModelPrices := ratio_setting.VideoModelPrice2JSONString()
+	t.Cleanup(func() {
+		require.NoError(t, ratio_setting.UpdateVideoModelPriceByJSONString(savedVideoModelPrices))
+	})
+
+	require.NoError(t, ratio_setting.UpdateVideoModelPriceByJSONString(`{"video-only-price":0.25}`))
+	require.True(t, HasModelBillingConfig("video-only-price"))
+}

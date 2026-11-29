@@ -107,3 +107,17 @@ export function replaceModelInPath(path: string, modelName: string): string {
 export function isTokenBasedModel(model: PricingModel): boolean {
   return model.quota_type === QUOTA_TYPE_VALUES.TOKEN
 }
+
+/** Check whether this model uses the dedicated fixed video-task price. */
+export function isVideoPerRequestModel(model: PricingModel): boolean {
+  return model.billing_mode === 'video_per_request'
+}
+
+/** Resolve the fixed price that the backend actually uses for this request mode. */
+export function getFixedRequestPrice(model: PricingModel): number {
+  const price = isVideoPerRequestModel(model)
+    ? model.video_model_price
+    : model.model_price
+
+  return typeof price === 'number' && Number.isFinite(price) ? price : 0
+}

@@ -85,6 +85,7 @@ import { type ModelPricingIssue, useModelPricingIssues } from './pricing-issues'
 
 type ModelRatioVisualEditorProps = {
   savedModelPrice: string
+  savedVideoModelPrice: string
   savedModelRatio: string
   savedCacheRatio: string
   savedCreateCacheRatio: string
@@ -96,6 +97,7 @@ type ModelRatioVisualEditorProps = {
   savedBillingExpr: string
   savedPluginBillingExpr?: string
   modelPrice: string
+  videoModelPrice: string
   modelRatio: string
   cacheRatio: string
   createCacheRatio: string
@@ -129,6 +131,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
 >(function ModelRatioVisualEditor(
   {
     savedModelPrice,
+    savedVideoModelPrice,
     savedModelRatio,
     savedCacheRatio,
     savedCreateCacheRatio,
@@ -140,6 +143,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
     savedBillingExpr,
     savedPluginBillingExpr = '{}',
     modelPrice,
+    videoModelPrice,
     modelRatio,
     cacheRatio,
     createCacheRatio,
@@ -258,6 +262,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
     () =>
       pricingOptions({
         ModelPrice: savedModelPrice,
+        VideoModelPrice: savedVideoModelPrice,
         ModelRatio: savedModelRatio,
         CompletionRatio: savedCompletionRatio,
         CacheRatio: savedCacheRatio,
@@ -271,6 +276,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
       }),
     [
       savedModelPrice,
+      savedVideoModelPrice,
       savedModelRatio,
       savedCompletionRatio,
       savedCacheRatio,
@@ -287,6 +293,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
     () =>
       pricingOptions({
         ModelPrice: modelPrice,
+        VideoModelPrice: videoModelPrice,
         ModelRatio: modelRatio,
         CompletionRatio: completionRatio,
         CacheRatio: cacheRatio,
@@ -300,6 +307,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
       }),
     [
       modelPrice,
+      videoModelPrice,
       modelRatio,
       completionRatio,
       cacheRatio,
@@ -356,12 +364,14 @@ const ModelRatioVisualEditorComponent = forwardRef<
     const counts = {
       'per-token': 0,
       'per-request': 0,
+      'video-per-request': 0,
       tiered_expr: 0,
       [TASK_PRICING_MODE_FILTER]: 0,
     }
     for (const model of models) {
       const mode =
         model.billingMode === 'per-request' ||
+        model.billingMode === 'video-per-request' ||
         model.billingMode === 'tiered_expr'
           ? model.billingMode
           : 'per-token'
@@ -414,12 +424,15 @@ const ModelRatioVisualEditorComponent = forwardRef<
       let editBillingMode: PricingMode = 'per-token'
       if (editableModel.billingMode === 'tiered_expr') {
         editBillingMode = 'tiered_expr'
+      } else if (editableModel.billingMode === 'video-per-request') {
+        editBillingMode = 'video-per-request'
       } else if (editableModel.price && editableModel.price !== '') {
         editBillingMode = 'per-request'
       }
       setEditData({
         name: editableModel.name,
         price: editableModel.price,
+        videoPrice: editableModel.videoPrice,
         ratio: editableModel.ratio,
         cacheRatio: editableModel.cacheRatio,
         createCacheRatio: editableModel.createCacheRatio,
@@ -477,6 +490,10 @@ const ModelRatioVisualEditorComponent = forwardRef<
         fallback: {},
         silent: true,
       })
+      const videoPriceMap = safeJsonParse<Record<string, number>>(
+        videoModelPrice,
+        { fallback: {}, silent: true }
+      )
       const ratioMap = safeJsonParse<Record<string, number>>(modelRatio, {
         fallback: {},
         silent: true,
@@ -515,6 +532,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
       )
 
       delete priceMap[name]
+      delete videoPriceMap[name]
       delete ratioMap[name]
       delete cacheMap[name]
       delete createCacheMap[name]
@@ -539,6 +557,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
       )
 
       onChange('ModelPrice', JSON.stringify(priceMap, null, 2))
+      onChange('VideoModelPrice', JSON.stringify(videoPriceMap, null, 2))
       onChange('ModelRatio', JSON.stringify(ratioMap, null, 2))
       onChange('CacheRatio', JSON.stringify(cacheMap, null, 2))
       onChange('CreateCacheRatio', JSON.stringify(createCacheMap, null, 2))
@@ -563,6 +582,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
     [
       closeEditor,
       modelPrice,
+      videoModelPrice,
       modelRatio,
       cacheRatio,
       createCacheRatio,
@@ -811,6 +831,11 @@ const ModelRatioVisualEditorComponent = forwardRef<
                     count: modeCounts['per-request'],
                   },
                   {
+                    label: 'Video per-request',
+                    value: 'video-per-request',
+                    count: modeCounts['video-per-request'],
+                  },
+                  {
                     label: 'Expression',
                     value: 'tiered_expr',
                     count: modeCounts.tiered_expr,
@@ -987,6 +1012,7 @@ export const ModelRatioVisualEditor = memo(
   (prevProps, nextProps) => {
     return (
       prevProps.savedModelPrice === nextProps.savedModelPrice &&
+      prevProps.savedVideoModelPrice === nextProps.savedVideoModelPrice &&
       prevProps.savedModelRatio === nextProps.savedModelRatio &&
       prevProps.savedCacheRatio === nextProps.savedCacheRatio &&
       prevProps.savedCreateCacheRatio === nextProps.savedCreateCacheRatio &&
@@ -999,6 +1025,7 @@ export const ModelRatioVisualEditor = memo(
       prevProps.savedBillingExpr === nextProps.savedBillingExpr &&
       prevProps.savedPluginBillingExpr === nextProps.savedPluginBillingExpr &&
       prevProps.modelPrice === nextProps.modelPrice &&
+      prevProps.videoModelPrice === nextProps.videoModelPrice &&
       prevProps.modelRatio === nextProps.modelRatio &&
       prevProps.cacheRatio === nextProps.cacheRatio &&
       prevProps.createCacheRatio === nextProps.createCacheRatio &&

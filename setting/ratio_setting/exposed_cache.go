@@ -46,6 +46,7 @@ func GetExposedData() gin.H {
 		"cache_ratio":        GetCacheRatioCopy(),
 		"create_cache_ratio": GetCreateCacheRatioCopy(),
 		"model_price":        GetModelPriceCopy(),
+		"video_model_price":  GetVideoModelPriceCopy(),
 	}
 	exposedData.Store(&exposedCache{
 		data:      newData,

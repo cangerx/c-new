@@ -213,7 +213,13 @@ func ModelPriceHelper(c *gin.Context, info *relaycommon.RelayInfo, promptTokens 
 func ModelPriceHelperPerCall(c *gin.Context, info *relaycommon.RelayInfo) (hosttypes.PriceData, error) {
 	groupRatioInfo := HandleGroupRatio(c, info)
 
-	modelPrice, success := ratio_setting.GetModelPrice(info.OriginModelName, true)
+	modelPrice, useVideoPrice := ratio_setting.GetVideoModelPrice(info.OriginModelName, false)
+	var success bool
+	if useVideoPrice {
+		success = true
+	} else {
+		modelPrice, success = ratio_setting.GetModelPrice(info.OriginModelName, true)
+	}
 	usePrice := success
 	var modelRatio float64
 
@@ -272,6 +278,7 @@ func ModelPriceHelperPerCall(c *gin.Context, info *relaycommon.RelayInfo) (hostt
 		ModelPrice:     modelPrice,
 		ModelRatio:     modelRatio,
 		UsePrice:       usePrice,
+		UseVideoPrice:  useVideoPrice,
 		Quota:          quota,
 		GroupRatioInfo: groupRatioInfo,
 	}
@@ -279,6 +286,9 @@ func ModelPriceHelperPerCall(c *gin.Context, info *relaycommon.RelayInfo) (hostt
 }
 
 func HasModelBillingConfig(modelName string) bool {
+	if _, ok := ratio_setting.GetVideoModelPrice(modelName, false); ok {
+		return true
+	}
 	if _, ok := ratio_setting.GetModelPrice(modelName, false); ok {
 		return true
 	}

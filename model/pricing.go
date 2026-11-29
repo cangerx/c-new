@@ -36,6 +36,7 @@ type Pricing struct {
 	QuotaType              int                                  `json:"quota_type"`
 	ModelRatio             float64                              `json:"model_ratio"`
 	ModelPrice             float64                              `json:"model_price"`
+	VideoModelPrice        *float64                             `json:"video_model_price,omitempty"`
 	OwnerBy                string                               `json:"owner_by"`
 	CompletionRatio        float64                              `json:"completion_ratio"`
 	CacheRatio             *float64                             `json:"cache_ratio,omitempty"`
@@ -380,8 +381,13 @@ func updatePricing() {
 			pricing.Tags = meta.Tags
 			pricing.VendorID = meta.VendorID
 		}
+		videoModelPrice, findVideoPrice := ratio_setting.GetVideoModelPrice(model, false)
 		modelPrice, findPrice := ratio_setting.GetModelPrice(model, false)
-		if findPrice {
+		if findVideoPrice {
+			pricing.VideoModelPrice = &videoModelPrice
+			pricing.QuotaType = 1
+			pricing.BillingMode = "video_per_request"
+		} else if findPrice {
 			pricing.ModelPrice = modelPrice
 			pricing.QuotaType = 1
 		} else {

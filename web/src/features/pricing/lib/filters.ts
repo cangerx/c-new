@@ -35,7 +35,7 @@ import {
   hasTaskUsageSchema,
   isUnconfiguredTaskUsageModel,
 } from './dynamic-price'
-import { isTokenBasedModel } from './model-helpers'
+import { getFixedRequestPrice, isTokenBasedModel } from './model-helpers'
 import { withBasePricing } from './plugin-pricing'
 import { calculateTokenPrice } from './price'
 
@@ -176,7 +176,7 @@ function getSortPrice(
         (entry) => entry.field === 'fixedPrice' || entry.field === 'modelPrice'
       )?.value
     }
-    return isTokenBasedModel(model) ? undefined : model.model_price
+    return isTokenBasedModel(model) ? undefined : getFixedRequestPrice(model)
   }
   if (summary) {
     const field = kind === 'input' ? 'inputPrice' : 'outputPrice'

@@ -322,6 +322,7 @@ var defaultAudioCompletionRatio = map[string]float64{
 }
 
 var modelPriceMap = types.NewRWMap[string, float64]()
+var videoModelPriceMap = types.NewRWMap[string, float64]()
 var modelRatioMap = types.NewRWMap[string, float64]()
 var completionRatioMap = types.NewRWMap[string, float64]()
 
@@ -366,6 +367,28 @@ func GetModelPrice(name string, printErr bool) (float64, bool) {
 
 	if printErr {
 		common.SysError(common.LogText("model price not found: %s", name))
+	}
+	return -1, false
+}
+
+func VideoModelPrice2JSONString() string {
+	return videoModelPriceMap.MarshalJSONString()
+}
+
+func UpdateVideoModelPriceByJSONString(jsonStr string) error {
+	return types.LoadFromJsonStringWithCallback(videoModelPriceMap, jsonStr, InvalidateExposedDataCache)
+}
+
+// GetVideoModelPrice returns the fixed USD price for one video task.
+func GetVideoModelPrice(name string, printErr bool) (float64, bool) {
+	name = FormatMatchingModelName(name)
+
+	if price, ok := videoModelPriceMap.Get(name); ok {
+		return price, true
+	}
+
+	if printErr {
+		common.SysError(common.LogText("video model price not found: %s", name))
 	}
 	return -1, false
 }
@@ -687,6 +710,10 @@ func GetModelRatioCopy() map[string]float64 {
 
 func GetModelPriceCopy() map[string]float64 {
 	return modelPriceMap.ReadAll()
+}
+
+func GetVideoModelPriceCopy() map[string]float64 {
+	return videoModelPriceMap.ReadAll()
 }
 
 func GetCompletionRatioCopy() map[string]float64 {
