@@ -37,7 +37,12 @@ import {
   isUnconfiguredTaskUsageModel,
 } from '../lib/dynamic-price'
 import { parseTags } from '../lib/filters'
-import { isTokenBasedModel, isVideoPerRequestModel } from '../lib/model-helpers'
+import {
+  isTokenBasedModel,
+  isVideoPerRequestModel,
+  isVideoPerSecondModel,
+  isVideoPricedModel,
+} from '../lib/model-helpers'
 import { withBasePricing } from '../lib/plugin-pricing'
 import { formatPrice, formatRequestPrice } from '../lib/price'
 import { taskPriceLabel, taskUsageUnitLabel } from '../lib/task-price-display'
@@ -66,6 +71,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
   const model = useMemo(() => withBasePricing(props.model), [props.model])
   const isTokenBased = isTokenBasedModel(model)
   const isVideoPerRequest = isVideoPerRequestModel(model)
+  const isVideoPerSecond = isVideoPerSecondModel(model)
   const tokenUnitLabel = tokenUnit === 'K' ? '1K' : '1M'
   const tags = parseTags(props.model.tags)
   const groups = props.model.enable_groups || []
@@ -263,7 +269,14 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
           )}
           <span className='text-muted-foreground text-xs font-normal'>
             {' '}
-            / {t(isVideoPerRequest ? 'video request' : 'request')}
+            /{' '}
+            {t(
+              isVideoPerSecond
+                ? 'second'
+                : isVideoPerRequest
+                  ? 'video request'
+                  : 'request'
+            )}
           </span>
         </span>
       </div>
@@ -401,6 +414,9 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
       <CardFooter className='mt-auto border-0 bg-transparent pt-0'>
         <ModelPerfBadge
           perf={props.perf}
+          latencyLabel={
+            isVideoPricedModel(model) ? t('Avg generation time') : undefined
+          }
           className='border-border/60 border-t pt-2'
         >
           <Button

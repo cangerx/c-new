@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import type { Row, PaginationState } from '@tanstack/react-table'
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -29,6 +29,7 @@ import {
 
 import { DEFAULT_PRICING_PAGE_SIZE, DEFAULT_TOKEN_UNIT } from '../constants'
 import type { PricingModel, TokenUnit } from '../types'
+import { usePerfSummary } from '../hooks/use-perf-summary'
 import { usePricingColumns } from './pricing-columns'
 
 export interface PricingTableProps {
@@ -60,12 +61,25 @@ export function PricingTable(props: PricingTableProps) {
     pageSize: DEFAULT_PRICING_PAGE_SIZE,
   })
 
+  const pagedModelNames = useMemo(
+    () =>
+      models
+        .slice(
+          pagination.pageIndex * pagination.pageSize,
+          (pagination.pageIndex + 1) * pagination.pageSize
+        )
+        .map((model) => model.model_name || ''),
+    [models, pagination.pageIndex, pagination.pageSize]
+  )
+  const perfMap = usePerfSummary(pagedModelNames)
+
   const columns = usePricingColumns({
     tokenUnit,
     priceRate,
     usdExchangeRate,
     showRechargePrice,
     selectedGroup,
+    perfMap,
   })
 
   const { table } = useDataTable({

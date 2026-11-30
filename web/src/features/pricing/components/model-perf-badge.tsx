@@ -38,6 +38,8 @@ export type ModelPerfBadgeData = {
 
 export interface ModelPerfBadgeProps extends React.HTMLAttributes<HTMLDivElement> {
   perf: ModelPerfBadgeData | undefined
+  /** Overrides the latency label; video tasks show their generation time. */
+  latencyLabel?: string
 }
 
 const STATUS_SAMPLE_LIMIT = 24
@@ -119,9 +121,12 @@ export const ModelPerfBadge = memo(function ModelPerfBadge(
             )}
           </dd>
         </div>
-        <div title={t('Average latency')} className='shrink-0'>
+        <div
+          title={props.latencyLabel ?? t('Average latency')}
+          className='shrink-0'
+        >
           <dt className='text-muted-foreground text-[11px] leading-4'>
-            {t('Latency short')}
+            {props.latencyLabel ?? t('Latency short')}
           </dt>
           <dd className='mt-1 font-mono whitespace-nowrap'>
             {latencyText === '—' ? '—s' : latencyText}

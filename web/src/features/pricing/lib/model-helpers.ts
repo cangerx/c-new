@@ -113,10 +113,40 @@ export function isVideoPerRequestModel(model: PricingModel): boolean {
   return model.billing_mode === 'video_per_request'
 }
 
+/** Check whether this model is priced per second of generated video. */
+export function isVideoPerSecondModel(model: PricingModel): boolean {
+  return model.billing_mode === 'video_per_second'
+}
+
+/** Check whether this model carries any dedicated video pricing (fixed or size). */
+export function isVideoPricedModel(model: PricingModel): boolean {
+  return (
+    isVideoPerRequestModel(model) ||
+    isVideoPerSecondModel(model) ||
+    (model.video_size_prices !== undefined &&
+      Object.keys(model.video_size_prices).length > 0)
+  )
+}
+
+/** The base price the backend charges when the request has no priced size. */
+export function getVideoBasePrice(model: PricingModel): number {
+  const price =
+    model.video_default_price ?? model.video_model_price ?? model.model_price
+  return typeof price === 'number' && Number.isFinite(price) ? price : 0
+}
+
+/** Price configured for one video size/resolution key, if any. */
+export function getVideoSizePrice(
+  model: PricingModel,
+  size: string
+): number | undefined {
+  return model.video_size_prices?.[size]
+}
+
 /** Resolve the fixed price that the backend actually uses for this request mode. */
 export function getFixedRequestPrice(model: PricingModel): number {
-  const price = isVideoPerRequestModel(model)
-    ? model.video_model_price
+  const price = isVideoPricedModel(model)
+    ? getVideoBasePrice(model)
     : model.model_price
 
   return typeof price === 'number' && Number.isFinite(price) ? price : 0

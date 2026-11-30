@@ -83,6 +83,8 @@ import {
   getAvailableGroups,
   isTokenBasedModel,
   isVideoPerRequestModel,
+  isVideoPerSecondModel,
+  isVideoPricedModel,
 } from '../lib/model-helpers'
 import {
   withBasePricing,
@@ -297,7 +299,11 @@ function OverviewSummaryGrid(props: { model: PricingModel }) {
       />
       <OverviewMetric
         icon={Timer}
-        label={t('Average latency')}
+        label={
+          isVideoPricedModel(props.model)
+            ? t('Avg generation time')
+            : t('Average latency')
+        }
         value={formatLatency(avgLatency)}
       />
       <OverviewMetric
@@ -656,6 +662,9 @@ function PriceSection(props: {
   const { t, i18n } = useTranslation()
   const isTokenBased = isTokenBasedModel(props.model)
   const isVideoPerRequest = isVideoPerRequestModel(props.model)
+  const isVideoPerSecond = isVideoPerSecondModel(props.model)
+  const isVideoPriced = isVideoPerRequest || isVideoPerSecond
+  const videoSizeEntries = Object.entries(props.model.video_size_prices ?? {})
   const tokenUnitLabel = props.tokenUnit === 'K' ? '1K' : '1M'
   const baseGroupKey = '_base'
   const baseGroupRatioMap = { [baseGroupKey]: 1 }
@@ -855,7 +864,13 @@ function PriceSection(props: {
         <SectionTitle>{t('Base Price')}</SectionTitle>
         <div className='flex items-baseline justify-between'>
           <span className='text-muted-foreground text-sm'>
-            {t(isVideoPerRequest ? 'Fixed video request price' : 'Per request')}
+            {t(
+              isVideoPerSecond
+                ? 'Per second'
+                : isVideoPerRequest
+                  ? 'Fixed video request price'
+                  : 'Per request'
+            )}
           </span>
           <span className='text-foreground font-mono text-sm font-semibold tabular-nums'>
             {formatFixedPrice(
@@ -868,6 +883,39 @@ function PriceSection(props: {
             )}
           </span>
         </div>
+        {isVideoPriced && videoSizeEntries.length > 0 && (
+          <dl className='mt-3 space-y-1.5'>
+            {videoSizeEntries.map(([size, price]) => (
+              <div
+                key={size}
+                className='flex items-baseline justify-between'
+              >
+                <span className='text-muted-foreground text-sm'>{size}</span>
+                <span className='text-foreground font-mono text-sm tabular-nums'>
+                  {formatFixedPrice(
+                    {
+                      ...props.model,
+                      video_size_prices: undefined,
+                      video_default_price: undefined,
+                      video_model_price: undefined,
+                      model_price: price,
+                    },
+                    baseGroupKey,
+                    props.showRechargePrice,
+                    props.priceRate,
+                    props.usdExchangeRate,
+                    baseGroupRatioMap
+                  )}
+                </span>
+              </div>
+            ))}
+            {isVideoPerSecond && (
+              <p className='text-muted-foreground/40 mt-1 text-[10px]'>
+                {t('per second of generated video')}
+              </p>
+            )}
+          </dl>
+        )}
       </section>
     )
   }
@@ -1104,6 +1152,7 @@ function ProviderGroupPricingSection(
 
   const isTokenBased = isTokenBasedModel(props.model)
   const isVideoPerRequest = isVideoPerRequestModel(props.model)
+  const isVideoPerSecond = isVideoPerSecondModel(props.model)
   const tokenUnitLabel = props.tokenUnit === 'K' ? '1K' : '1M'
 
   const extraPriceTypes = useMemo(() => {
@@ -1468,7 +1517,13 @@ function ProviderGroupPricingSection(
             : [
                 {
                   id: 'price',
-                  header: t(isVideoPerRequest ? 'Video fixed price' : 'Price'),
+                  header: t(
+                    isVideoPerSecond
+                      ? 'Per second price'
+                      : isVideoPerRequest
+                        ? 'Video fixed price'
+                        : 'Price'
+                  ),
                   className: `${thClass} text-right`,
                   cellClassName: 'py-2.5 text-right font-mono',
                   cell: renderFixedGroupPrice,
@@ -1482,9 +1537,11 @@ function ProviderGroupPricingSection(
             {t('Prices shown per {{unit}} tokens', { unit: tokenUnitLabel })}
           </p>
         )}
-        {isVideoPerRequest && (
+        {(isVideoPerRequest || isVideoPerSecond) && (
           <p className='text-muted-foreground/40 mt-1.5 px-4 text-[10px] sm:px-0'>
-            {t('per video request')}
+            {isVideoPerSecond
+              ? t('per second of generated video')
+              : t('per video request')}
           </p>
         )}
       </div>

@@ -31,19 +31,26 @@ import { getLobeIcon } from '@/lib/lobe-icon'
 import { parseTags } from '../lib/filters'
 import type { PricingModel } from '../types'
 import { CachedPriceCell } from './cached-price-cell'
+import { ModelAvailabilityCell } from './model-availability-cell'
 import { ModelBillingModeBadge } from './model-billing-mode-badge'
+import type { ModelPerfBadgeData } from './model-perf-badge'
+import { isVideoPricedModel } from '../lib/model-helpers'
 import { ModelPriceCell, type ModelPriceCellOptions } from './model-price-cell'
 
 // ----------------------------------------------------------------------------
 // Pricing Table Columns
 // ----------------------------------------------------------------------------
 
-export type PricingColumnsOptions = ModelPriceCellOptions
+export type PricingColumnsOptions = ModelPriceCellOptions & {
+  /** Per-model availability stats for the current page of rows. */
+  perfMap?: Map<string, ModelPerfBadgeData>
+}
 
 export function usePricingColumns(
   options: PricingColumnsOptions = {}
 ): ColumnDef<PricingModel>[] {
   const { t } = useTranslation()
+  const { perfMap } = options
 
   return [
     // Model column
@@ -78,6 +85,20 @@ export function usePricingColumns(
         <ModelBillingModeBadge model={row.original} className='-ml-1.5' />
       ),
       size: 110,
+      enableSorting: false,
+    },
+
+    // Availability column
+    {
+      id: 'availability',
+      header: t('Availability'),
+      cell: ({ row }) => (
+        <ModelAvailabilityCell
+          perf={perfMap?.get(row.original.model_name || '')}
+          isVideo={isVideoPricedModel(row.original)}
+        />
+      ),
+      size: 120,
       enableSorting: false,
     },
 

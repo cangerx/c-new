@@ -73,6 +73,10 @@ export type PricingModel = {
   model_price?: number
   /** Fixed USD price for one video task. Kept separate from generic request pricing. */
   video_model_price?: number
+  /** Default video task price when the request size has no configured price. */
+  video_default_price?: number
+  /** Price per task (or per second in per_second mode) keyed by size or resolution. */
+  video_size_prices?: Record<string, number>
   cache_ratio?: number | null
   create_cache_ratio?: number | null
   image_ratio?: number | null
