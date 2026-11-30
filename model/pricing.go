@@ -37,6 +37,8 @@ type Pricing struct {
 	ModelRatio             float64                              `json:"model_ratio"`
 	ModelPrice             float64                              `json:"model_price"`
 	VideoModelPrice        *float64                             `json:"video_model_price,omitempty"`
+	VideoDefaultPrice      *float64                             `json:"video_default_price,omitempty"`
+	VideoSizePrices        map[string]float64                   `json:"video_size_prices,omitempty"`
 	OwnerBy                string                               `json:"owner_by"`
 	CompletionRatio        float64                              `json:"completion_ratio"`
 	CacheRatio             *float64                             `json:"cache_ratio,omitempty"`
@@ -383,7 +385,20 @@ func updatePricing() {
 		}
 		videoModelPrice, findVideoPrice := ratio_setting.GetVideoModelPrice(model, false)
 		modelPrice, findPrice := ratio_setting.GetModelPrice(model, false)
-		if findVideoPrice {
+		if sizeConfig, hasSizeConfig := ratio_setting.GetVideoModelSizePriceConfig(model); hasSizeConfig {
+			if sizeConfig.Mode == ratio_setting.VideoBillingModePerSecond {
+				pricing.BillingMode = "video_per_second"
+			} else {
+				pricing.BillingMode = "video_per_request"
+			}
+			if sizeConfig.DefaultPrice > 0 {
+				pricing.VideoDefaultPrice = &sizeConfig.DefaultPrice
+			}
+			if len(sizeConfig.SizePrices) > 0 {
+				pricing.VideoSizePrices = sizeConfig.SizePrices
+			}
+			pricing.QuotaType = 1
+		} else if findVideoPrice {
 			pricing.VideoModelPrice = &videoModelPrice
 			pricing.QuotaType = 1
 			pricing.BillingMode = "video_per_request"

@@ -247,6 +247,7 @@ export type ModelSettings = {
   'grok.violation_deduction_amount': number
   ModelPrice: string
   VideoModelPrice: string
+  VideoModelSizePrice: string
   ModelRatio: string
   CacheRatio: string
   CreateCacheRatio: string
@@ -288,6 +289,7 @@ export type BillingSettings = {
   DisplayTokenStatEnabled: boolean
   ModelPrice: string
   VideoModelPrice: string
+  VideoModelSizePrice: string
   ModelRatio: string
   CacheRatio: string
   CreateCacheRatio: string

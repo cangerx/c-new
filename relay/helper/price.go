@@ -3,6 +3,7 @@ package helper
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
@@ -213,6 +214,30 @@ func ModelPriceHelper(c *gin.Context, info *relaycommon.RelayInfo, promptTokens 
 func ModelPriceHelperPerCall(c *gin.Context, info *relaycommon.RelayInfo) (hosttypes.PriceData, error) {
 	groupRatioInfo := HandleGroupRatio(c, info)
 
+	// 视频尺寸计费：价格随请求尺寸与时长变化，优先于固定价链。
+	if sizeTaskPrice, ok := resolveVideoSizeTaskPrice(c, info); ok {
+		quota, err := common.QuotaFromFloatStrict(sizeTaskPrice * common.QuotaPerUnit * groupRatioInfo.GroupRatio)
+		if err != nil {
+			return hosttypes.PriceData{}, err
+		}
+		freeModel := false
+		if !operation_setting.GetQuotaSetting().EnableFreeModelPreConsume {
+			if groupRatioInfo.GroupRatio == 0 || sizeTaskPrice == 0 {
+				quota = 0
+				freeModel = true
+			}
+		}
+		return hosttypes.PriceData{
+			FreeModel:         freeModel,
+			ModelPrice:        sizeTaskPrice,
+			UsePrice:          true,
+			UseVideoPrice:     true,
+			UseVideoPriceSize: true,
+			Quota:             quota,
+			GroupRatioInfo:    groupRatioInfo,
+		}, nil
+	}
+
 	modelPrice, useVideoPrice := ratio_setting.GetVideoModelPrice(info.OriginModelName, false)
 	var success bool
 	if useVideoPrice {
@@ -285,7 +310,42 @@ func ModelPriceHelperPerCall(c *gin.Context, info *relaycommon.RelayInfo) (hostt
 	return priceData, nil
 }
 
+// resolveVideoSizeTaskPrice returns the USD charge for one video task on a
+// size-priced model (per-request size price, or per-second price × duration).
+// It reports false when the model has no size price for this request, so the
+// caller falls back to the fixed video price chain.
+func resolveVideoSizeTaskPrice(c *gin.Context, info *relaycommon.RelayInfo) (float64, bool) {
+	if !ratio_setting.HasVideoModelSizePrice(info.OriginModelName) {
+		return 0, false
+	}
+	request, err := relaycommon.GetTaskRequest(c)
+	if err != nil {
+		return 0, false
+	}
+	resolution := ""
+	if raw, exists := request.Metadata["resolution"]; exists {
+		resolution, _ = raw.(string)
+	}
+	price, found := ratio_setting.ResolveVideoSizePrice(info.OriginModelName, request.Size, resolution)
+	if !found {
+		return 0, false
+	}
+	// 与 validateTaskDurationBounds 相同的解析；这里再做一次钳制，保证
+	// 任何进入乘法的时长都不超过请求校验上限。
+	seconds := request.Duration
+	if seconds == 0 && request.Seconds != "" {
+		seconds, _ = strconv.Atoi(strings.TrimSpace(request.Seconds))
+	}
+	if seconds > relaycommon.MaxTaskDurationSeconds {
+		seconds = relaycommon.MaxTaskDurationSeconds
+	}
+	return ratio_setting.VideoSizeTaskPrice(info.OriginModelName, price, seconds), true
+}
+
 func HasModelBillingConfig(modelName string) bool {
+	if ratio_setting.HasVideoModelSizePrice(modelName) {
+		return true
+	}
 	if _, ok := ratio_setting.GetVideoModelPrice(modelName, false); ok {
 		return true
 	}
@@ -307,6 +367,9 @@ func HasModelBillingConfig(modelName string) bool {
 // fallback does not count as a configured ratio.
 func HasPriceOrRatioEntry(name string) bool {
 	formatted := ratio_setting.FormatMatchingModelName(name)
+	if ratio_setting.HasVideoModelSizePrice(formatted) {
+		return true
+	}
 	if _, ok := ratio_setting.GetModelPrice(formatted, false); ok {
 		return true
 	}

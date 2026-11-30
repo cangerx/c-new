@@ -103,6 +103,7 @@ async function renderEditor(fixture: EditorFixture = {}) {
       <ModelRatioVisualEditor
         savedModelPrice='{}'
         savedVideoModelPrice='{}'
+        savedVideoSizePrice='{}'
         savedModelRatio={modelRatio}
         savedCacheRatio='{}'
         savedCreateCacheRatio='{}'
@@ -115,6 +116,7 @@ async function renderEditor(fixture: EditorFixture = {}) {
         savedPluginBillingExpr={pluginBillingExpr}
         modelPrice='{}'
         videoModelPrice='{}'
+        videoSizePrice='{}'
         modelRatio={modelRatio}
         cacheRatio='{}'
         createCacheRatio='{}'

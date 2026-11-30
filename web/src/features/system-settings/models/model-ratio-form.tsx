@@ -70,6 +70,7 @@ import { formatJsonForTextarea } from './utils'
 type ModelFormValues = {
   ModelPrice: string
   VideoModelPrice: string
+  VideoModelSizePrice: string
   ModelRatio: string
   CacheRatio: string
   CreateCacheRatio: string
@@ -96,6 +97,7 @@ type ModelRatioFormProps = {
 type ModelJsonFieldName =
   | 'ModelPrice'
   | 'VideoModelPrice'
+  | 'VideoModelSizePrice'
   | 'ModelRatio'
   | 'CacheRatio'
   | 'CreateCacheRatio'
@@ -120,6 +122,12 @@ const modelJsonFields: Array<{
     labelKey: 'Video fixed pricing',
     descriptionKey:
       'JSON map of video model → USD cost per video request. Duration and resolution multipliers are not applied.',
+  },
+  {
+    name: 'VideoModelSizePrice',
+    labelKey: 'Video size pricing',
+    descriptionKey:
+      'JSON map of video model → { mode: per_request|per_second, default_price, size_prices: { size: price } }.',
   },
   {
     name: 'ModelRatio',
@@ -447,6 +455,7 @@ export const ModelRatioForm = memo(function ModelRatioForm({
               ref={visualEditorRef}
               savedModelPrice={savedValues.ModelPrice}
               savedVideoModelPrice={savedValues.VideoModelPrice}
+              savedVideoSizePrice={savedValues.VideoModelSizePrice}
               savedModelRatio={savedValues.ModelRatio}
               savedCacheRatio={savedValues.CacheRatio}
               savedCreateCacheRatio={savedValues.CreateCacheRatio}
@@ -459,6 +468,7 @@ export const ModelRatioForm = memo(function ModelRatioForm({
               savedPluginBillingExpr={savedValues.PluginBillingExpr}
               modelPrice={form.watch('ModelPrice')}
               videoModelPrice={form.watch('VideoModelPrice')}
+              videoSizePrice={form.watch('VideoModelSizePrice')}
               modelRatio={form.watch('ModelRatio')}
               cacheRatio={form.watch('CacheRatio')}
               createCacheRatio={form.watch('CreateCacheRatio')}

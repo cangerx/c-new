@@ -45,6 +45,11 @@ export const createModelPricingSchema = (t: (key: string) => string) =>
     name: z.string().min(1, t('Model name is required')),
     price: z.string().optional(),
     videoPrice: z.string().optional(),
+    videoMode: z.enum(['per_request', 'per_second']).optional(),
+    videoDefaultPrice: z.string().optional(),
+    videoSizes: z
+      .array(z.object({ size: z.string(), price: z.string() }))
+      .optional(),
     ratio: z.string().optional(),
     cacheRatio: z.string().optional(),
     createCacheRatio: z.string().optional(),
@@ -62,6 +67,7 @@ export type PricingMode =
   | 'per-token'
   | 'per-request'
   | 'video-per-request'
+  | 'video-per-second'
   | 'tiered_expr'
 
 export type LaneKey =
@@ -77,6 +83,8 @@ export type ModelRatioData = {
   name: string
   price?: string
   videoPrice?: string
+  /** JSON string of { mode, default_price, size_prices } for video size billing. */
+  videoSizePrice?: string
   ratio?: string
   cacheRatio?: string
   createCacheRatio?: string
@@ -306,14 +314,36 @@ export function buildPreviewRows(
     ]
   }
 
-  if (mode === 'video-per-request') {
-    return [
-      {
+  if (mode === 'video-per-request' || mode === 'video-per-second') {
+    const rows: PreviewRow[] = []
+    if (mode === 'video-per-second' || (values.videoSizes?.length ?? 0) > 0) {
+      const perSecond = mode === 'video-per-second'
+      rows.push({
+        key: 'videoMode',
+        label: t('Video billing mode'),
+        value: perSecond ? t('Per second') : t('Per request'),
+      })
+      rows.push({
+        key: 'videoSizeCount',
+        label: t('Size prices'),
+        value: String(values.videoSizes?.length ?? 0),
+      })
+      const defaultPrice = values.videoDefaultPrice || values.videoPrice
+      rows.push({
+        key: 'videoDefaultPrice',
+        label: t('Default price'),
+        value: defaultPrice
+          ? `${formatPricingAmount(defaultPrice, currency)} / ${perSecond ? t('second') : t('video request')}`
+          : t('Unset price'),
+      })
+    } else {
+      rows.push({
         key: 'videoPrice',
         label: 'VideoModelPrice',
         value: values.videoPrice || t('Empty'),
-      },
-    ]
+      })
+    }
+    return rows
   }
 
   let audioInputValue =

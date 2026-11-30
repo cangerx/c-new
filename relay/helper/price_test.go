@@ -841,3 +841,103 @@ func TestHasModelBillingConfigAcceptsFixedVideoPrice(t *testing.T) {
 	require.NoError(t, ratio_setting.UpdateVideoModelPriceByJSONString(`{"video-only-price":0.25}`))
 	require.True(t, HasModelBillingConfig("video-only-price"))
 }
+
+func newVideoSizeTaskContext(size, seconds string, duration int) (*gin.Context, *relaycommon.RelayInfo) {
+	gin.SetMode(gin.TestMode)
+	ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+	ctx.Set("group", "default")
+	ctx.Set("task_request", relaycommon.TaskSubmitReq{
+		Size:     size,
+		Seconds:  seconds,
+		Duration: duration,
+		Metadata: map[string]any{},
+	})
+	info := &relaycommon.RelayInfo{
+		OriginModelName: "video-size-price",
+		UserGroup:       "default",
+		UsingGroup:      "default",
+	}
+	return ctx, info
+}
+
+func saveVideoSizePriceSettings(t *testing.T, sizePriceJSON string) {
+	t.Helper()
+	savedSize := ratio_setting.VideoModelSizePrice2JSONString()
+	savedVideo := ratio_setting.VideoModelPrice2JSONString()
+	savedModel := ratio_setting.ModelPrice2JSONString()
+	t.Cleanup(func() {
+		require.NoError(t, ratio_setting.UpdateVideoModelSizePriceByJSONString(savedSize))
+		require.NoError(t, ratio_setting.UpdateVideoModelPriceByJSONString(savedVideo))
+		require.NoError(t, ratio_setting.UpdateModelPriceByJSONString(savedModel))
+	})
+	require.NoError(t, ratio_setting.UpdateVideoModelSizePriceByJSONString(sizePriceJSON))
+}
+
+func TestModelPriceHelperPerCallChargesPerRequestSizePrice(t *testing.T) {
+	saveVideoSizePriceSettings(t, `{"video-size-price":{"mode":"per_request","default_price":0.4,"size_prices":{"1280x720":0.1,"1920x1080":0.25}}}`)
+
+	ctx, info := newVideoSizeTaskContext("1920x1080", "", 0)
+	priceData, err := ModelPriceHelperPerCall(ctx, info)
+
+	require.NoError(t, err)
+	require.True(t, priceData.UsePrice)
+	require.True(t, priceData.UseVideoPrice)
+	require.True(t, priceData.UseVideoPriceSize)
+	require.InDelta(t, 0.25, priceData.ModelPrice, 1e-9)
+	require.Equal(t, 125000, priceData.Quota)
+}
+
+func TestModelPriceHelperPerCallMultipliesPerSecondSizePriceByDuration(t *testing.T) {
+	saveVideoSizePriceSettings(t, `{"video-size-price":{"mode":"per_second","default_price":0.02,"size_prices":{"1280x720":0.01}}}`)
+
+	ctx, info := newVideoSizeTaskContext("1280x720", "", 10)
+	priceData, err := ModelPriceHelperPerCall(ctx, info)
+
+	require.NoError(t, err)
+	require.True(t, priceData.UseVideoPriceSize)
+	require.InDelta(t, 0.1, priceData.ModelPrice, 1e-9)
+	require.Equal(t, 50000, priceData.Quota)
+}
+
+func TestModelPriceHelperPerCallParsesSecondsStringForPerSecondBilling(t *testing.T) {
+	saveVideoSizePriceSettings(t, `{"video-size-price":{"mode":"per_second","default_price":0.01,"size_prices":{}}}`)
+
+	ctx, info := newVideoSizeTaskContext("", "30", 0)
+	priceData, err := ModelPriceHelperPerCall(ctx, info)
+
+	require.NoError(t, err)
+	require.InDelta(t, 0.3, priceData.ModelPrice, 1e-9)
+	require.Equal(t, 150000, priceData.Quota)
+}
+
+func TestModelPriceHelperPerCallFallsBackWhenSizeIsUnpriced(t *testing.T) {
+	saveVideoSizePriceSettings(t, `{"video-size-price":{"mode":"per_request","default_price":0,"size_prices":{"1280x720":0.1}}}`)
+	require.NoError(t, ratio_setting.UpdateVideoModelPriceByJSONString(`{"video-size-price":0.5}`))
+
+	ctx, info := newVideoSizeTaskContext("3840x2160", "", 0)
+	priceData, err := ModelPriceHelperPerCall(ctx, info)
+
+	require.NoError(t, err)
+	require.True(t, priceData.UseVideoPrice)
+	require.False(t, priceData.UseVideoPriceSize)
+	require.InDelta(t, 0.5, priceData.ModelPrice, 1e-9)
+	require.Equal(t, 250000, priceData.Quota)
+}
+
+func TestModelPriceHelperPerCallClampsPerSecondDurationToValidationCeiling(t *testing.T) {
+	saveVideoSizePriceSettings(t, `{"video-size-price":{"mode":"per_second","default_price":0.01,"size_prices":{}}}`)
+
+	ctx, info := newVideoSizeTaskContext("", "99999", 0)
+	priceData, err := ModelPriceHelperPerCall(ctx, info)
+
+	require.NoError(t, err)
+	// 3600s (validation ceiling) × $0.01 = $36
+	require.InDelta(t, 36, priceData.ModelPrice, 1e-9)
+	require.Equal(t, 18000000, priceData.Quota)
+}
+
+func TestHasModelBillingConfigAcceptsSizePrice(t *testing.T) {
+	saveVideoSizePriceSettings(t, `{"video-size-only":{"mode":"per_second","default_price":0.01,"size_prices":{}}}`)
+
+	require.True(t, HasModelBillingConfig("video-size-only"))
+}

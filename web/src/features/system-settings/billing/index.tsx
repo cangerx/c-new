@@ -41,6 +41,7 @@ const defaultBillingSettings: BillingSettings = {
   DisplayTokenStatEnabled: true,
   ModelPrice: '',
   VideoModelPrice: '{}',
+  VideoModelSizePrice: '{}',
   ModelRatio: '',
   CacheRatio: '',
   CreateCacheRatio: '',

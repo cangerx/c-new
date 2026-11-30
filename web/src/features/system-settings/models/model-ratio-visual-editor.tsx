@@ -86,6 +86,7 @@ import { type ModelPricingIssue, useModelPricingIssues } from './pricing-issues'
 type ModelRatioVisualEditorProps = {
   savedModelPrice: string
   savedVideoModelPrice: string
+  savedVideoSizePrice: string
   savedModelRatio: string
   savedCacheRatio: string
   savedCreateCacheRatio: string
@@ -98,6 +99,7 @@ type ModelRatioVisualEditorProps = {
   savedPluginBillingExpr?: string
   modelPrice: string
   videoModelPrice: string
+  videoSizePrice: string
   modelRatio: string
   cacheRatio: string
   createCacheRatio: string
@@ -132,6 +134,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
   {
     savedModelPrice,
     savedVideoModelPrice,
+    savedVideoSizePrice,
     savedModelRatio,
     savedCacheRatio,
     savedCreateCacheRatio,
@@ -144,6 +147,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
     savedPluginBillingExpr = '{}',
     modelPrice,
     videoModelPrice,
+    videoSizePrice,
     modelRatio,
     cacheRatio,
     createCacheRatio,
@@ -263,6 +267,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
       pricingOptions({
         ModelPrice: savedModelPrice,
         VideoModelPrice: savedVideoModelPrice,
+        VideoModelSizePrice: savedVideoSizePrice,
         ModelRatio: savedModelRatio,
         CompletionRatio: savedCompletionRatio,
         CacheRatio: savedCacheRatio,
@@ -277,6 +282,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
     [
       savedModelPrice,
       savedVideoModelPrice,
+      savedVideoSizePrice,
       savedModelRatio,
       savedCompletionRatio,
       savedCacheRatio,
@@ -294,6 +300,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
       pricingOptions({
         ModelPrice: modelPrice,
         VideoModelPrice: videoModelPrice,
+        VideoModelSizePrice: videoSizePrice,
         ModelRatio: modelRatio,
         CompletionRatio: completionRatio,
         CacheRatio: cacheRatio,
@@ -308,6 +315,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
     [
       modelPrice,
       videoModelPrice,
+      videoSizePrice,
       modelRatio,
       completionRatio,
       cacheRatio,
@@ -494,6 +502,10 @@ const ModelRatioVisualEditorComponent = forwardRef<
         videoModelPrice,
         { fallback: {}, silent: true }
       )
+      const videoSizePriceMap = safeJsonParse<Record<string, unknown>>(
+        videoSizePrice,
+        { fallback: {}, silent: true }
+      )
       const ratioMap = safeJsonParse<Record<string, number>>(modelRatio, {
         fallback: {},
         silent: true,
@@ -533,6 +545,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
 
       delete priceMap[name]
       delete videoPriceMap[name]
+      delete videoSizePriceMap[name]
       delete ratioMap[name]
       delete cacheMap[name]
       delete createCacheMap[name]
@@ -558,6 +571,10 @@ const ModelRatioVisualEditorComponent = forwardRef<
 
       onChange('ModelPrice', JSON.stringify(priceMap, null, 2))
       onChange('VideoModelPrice', JSON.stringify(videoPriceMap, null, 2))
+      onChange(
+        'VideoModelSizePrice',
+        JSON.stringify(videoSizePriceMap, null, 2)
+      )
       onChange('ModelRatio', JSON.stringify(ratioMap, null, 2))
       onChange('CacheRatio', JSON.stringify(cacheMap, null, 2))
       onChange('CreateCacheRatio', JSON.stringify(createCacheMap, null, 2))
@@ -583,6 +600,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
       closeEditor,
       modelPrice,
       videoModelPrice,
+      videoSizePrice,
       modelRatio,
       cacheRatio,
       createCacheRatio,
@@ -1013,6 +1031,7 @@ export const ModelRatioVisualEditor = memo(
     return (
       prevProps.savedModelPrice === nextProps.savedModelPrice &&
       prevProps.savedVideoModelPrice === nextProps.savedVideoModelPrice &&
+      prevProps.savedVideoSizePrice === nextProps.savedVideoSizePrice &&
       prevProps.savedModelRatio === nextProps.savedModelRatio &&
       prevProps.savedCacheRatio === nextProps.savedCacheRatio &&
       prevProps.savedCreateCacheRatio === nextProps.savedCreateCacheRatio &&
@@ -1026,6 +1045,7 @@ export const ModelRatioVisualEditor = memo(
       prevProps.savedPluginBillingExpr === nextProps.savedPluginBillingExpr &&
       prevProps.modelPrice === nextProps.modelPrice &&
       prevProps.videoModelPrice === nextProps.videoModelPrice &&
+      prevProps.videoSizePrice === nextProps.videoSizePrice &&
       prevProps.modelRatio === nextProps.modelRatio &&
       prevProps.cacheRatio === nextProps.cacheRatio &&
       prevProps.createCacheRatio === nextProps.createCacheRatio &&

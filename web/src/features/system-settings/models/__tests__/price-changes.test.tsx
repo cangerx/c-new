@@ -45,6 +45,7 @@ afterEach(() => {
 const saved = {
   ModelPrice: '{"gpt-image-2":0.04}',
   VideoModelPrice: '{}',
+  VideoModelSizePrice: '{}',
   ModelRatio: '{"deepseek-v4":0.135}',
   CacheRatio: '{"deepseek-v4":0.1}',
   CreateCacheRatio: '{}',

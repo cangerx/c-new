@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { AlertTriangle, Save } from 'lucide-react'
+import { AlertTriangle, Plus, Save, Trash2 } from 'lucide-react'
 import {
   forwardRef,
   useCallback,
@@ -54,12 +54,17 @@ import {
 import { Input } from '@/components/ui/input'
 import { InputGroup, InputGroupAddon } from '@/components/ui/input-group'
 import {
+  RadioGroup,
+  RadioGroupItem,
+} from '@/components/ui/radio-group'
+import {
   Sheet,
   SheetContent,
   SheetDescription,
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
+import { videoSizePriceToForm } from './model-pricing-snapshots'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
   previewModelPricing,
@@ -276,6 +281,9 @@ export const ModelPricingEditorPanel = forwardRef<
       name: '',
       price: '',
       videoPrice: '',
+      videoMode: 'per_request',
+      videoDefaultPrice: '',
+      videoSizes: [],
       ratio: '',
       cacheRatio: '',
       createCacheRatio: '',
@@ -370,10 +378,14 @@ export const ModelPricingEditorPanel = forwardRef<
     const nextLaneState = createInitialLaneState(editData)
 
     if (editData) {
+      const videoSizeForm = videoSizePriceToForm(editData.videoSizePrice)
       form.reset({
         name: editData.name,
         price: editData.price || '',
         videoPrice: editData.videoPrice || '',
+        videoMode: videoSizeForm.videoMode,
+        videoDefaultPrice: videoSizeForm.videoDefaultPrice,
+        videoSizes: videoSizeForm.videoSizes,
         ratio: editData.ratio || '',
         cacheRatio: editData.cacheRatio || '',
         createCacheRatio: editData.createCacheRatio || '',
@@ -390,6 +402,9 @@ export const ModelPricingEditorPanel = forwardRef<
         name: '',
         price: '',
         videoPrice: '',
+        videoMode: 'per_request',
+        videoDefaultPrice: '',
+        videoSizes: [],
         ratio: '',
         cacheRatio: '',
         createCacheRatio: '',
@@ -413,7 +428,8 @@ export const ModelPricingEditorPanel = forwardRef<
   useEffect(() => {
     if (!editData) return
     if (editData.billingMode === 'tiered_expr') return
-    if (editData.price || editData.videoPrice || editData.ratio) return
+    if (editData.price || editData.videoPrice || editData.videoSizePrice || editData.ratio)
+      return
 
     const schema = taskUsageSchema
     if (!schema || Object.keys(schema).length === 0) return
@@ -600,20 +616,204 @@ export const ModelPricingEditorPanel = forwardRef<
     effectivePreview,
   ])
 
+  const videoSizes = watchedValues.videoSizes ?? []
+  const updateVideoSizeRow = (
+    index: number,
+    patch: Partial<{ size: string; price: string }>
+  ) => {
+    const next = videoSizes.map((row, i) =>
+      i === index ? { ...row, ...patch } : row
+    )
+    form.setValue('videoSizes', next, { shouldDirty: true })
+  }
+  const addVideoSizeRow = () => {
+    form.setValue(
+      'videoSizes',
+      [...videoSizes, { size: '', price: '' }],
+      { shouldDirty: true }
+    )
+  }
+  const removeVideoSizeRow = (index: number) => {
+    form.setValue(
+      'videoSizes',
+      videoSizes.filter((_, i) => i !== index),
+      { shouldDirty: true }
+    )
+  }
+  const videoPricingEditor = (
+    <FieldGroup className='gap-5'>
+      <FormField
+        control={form.control}
+        name='videoMode'
+        render={({ field }) => (
+          <FormItem className='contents'>
+            <Field>
+              <FieldLabel>{t('Video billing mode')}</FieldLabel>
+              <FormControl>
+                <RadioGroup
+                  value={field.value ?? 'per_request'}
+                  onValueChange={(value) => field.onChange(value)}
+                  className='flex flex-wrap gap-4'
+                >
+                  <label className='flex cursor-pointer items-center gap-2 text-sm'>
+                    <RadioGroupItem value='per_request' />
+                    {t('Per request')}
+                  </label>
+                  <label className='flex cursor-pointer items-center gap-2 text-sm'>
+                    <RadioGroupItem value='per_second' />
+                    {t('Per second')}
+                  </label>
+                </RadioGroup>
+              </FormControl>
+              <FieldDescription>
+                {watchedValues.videoMode === 'per_second'
+                  ? t('Price per second, multiplied by the requested duration.')
+                  : t('One price per request, chosen by the video size.')}
+              </FieldDescription>
+              <FormMessage />
+            </Field>
+          </FormItem>
+        )}
+      />
+
+      <FormField
+        control={form.control}
+        name='videoDefaultPrice'
+        render={({ field }) => (
+          <FormItem className='contents'>
+            <Field>
+              <FormLabel>{t('Default video price')}</FormLabel>
+              <InputGroup className='has-[[data-pricing-error]]:h-auto has-[[data-pricing-error]]:flex-wrap'>
+                <InputGroupAddon>{currency.symbol}</InputGroupAddon>
+                <FormControl>
+                  <PricingAmountInput
+                    {...field}
+                    value={field.value ?? ''}
+                    currency={currency}
+                    grouped
+                    placeholder='0.10'
+                    onChange={field.onChange}
+                  />
+                </FormControl>
+                <InputGroupAddon align='inline-end'>
+                  {watchedValues.videoMode === 'per_second'
+                    ? t('per second')
+                    : t('per video request')}
+                </InputGroupAddon>
+              </InputGroup>
+              <FieldDescription>
+                {t(
+                  'Charged when the requested size has no configured price.'
+                )}
+              </FieldDescription>
+              <FormMessage />
+            </Field>
+          </FormItem>
+        )}
+      />
+
+      <Field>
+        <FieldLabel>{t('Size prices')}</FieldLabel>
+        <FieldDescription>
+          {t(
+            'Key each row by frame size (e.g. 1280x720) or resolution (e.g. 720p).'
+          )}
+        </FieldDescription>
+        <div className='space-y-2'>
+          {videoSizes.map((row, index) => (
+            <div key={index} className='flex items-center gap-2'>
+              <Input
+                value={row.size}
+                placeholder='1280x720'
+                onChange={(event) =>
+                  updateVideoSizeRow(index, { size: event.target.value })
+                }
+                className='w-44'
+                aria-label={t('Size')}
+              />
+              <PricingAmountInput
+                value={row.price}
+                currency={currency}
+                grouped
+                placeholder='0.10'
+                onChange={(value) => updateVideoSizeRow(index, { price: value })}
+                aria-label={t('Price')}
+              />
+              <Button
+                type='button'
+                variant='ghost'
+                size='icon'
+                onClick={() => removeVideoSizeRow(index)}
+                aria-label={t('Remove size price')}
+              >
+                <Trash2 />
+              </Button>
+            </div>
+          ))}
+          <Button
+            type='button'
+            variant='outline'
+            size='sm'
+            onClick={addVideoSizeRow}
+          >
+            <Plus />
+            {t('Add size price')}
+          </Button>
+        </div>
+      </Field>
+
+      <FormField
+        control={form.control}
+        name='videoPrice'
+        render={({ field }) => (
+          <FormItem className='contents'>
+            <Field>
+              <FormLabel>{t('Fallback video price')}</FormLabel>
+              <InputGroup className='has-[[data-pricing-error]]:h-auto has-[[data-pricing-error]]:flex-wrap'>
+                <InputGroupAddon>{currency.symbol}</InputGroupAddon>
+                <FormControl>
+                  <PricingAmountInput
+                    {...field}
+                    value={field.value ?? ''}
+                    currency={currency}
+                    grouped
+                    placeholder='0.10'
+                    onChange={field.onChange}
+                  />
+                </FormControl>
+                <InputGroupAddon align='inline-end'>
+                  {t('per video request')}
+                </InputGroupAddon>
+              </InputGroup>
+              <FieldDescription>
+                {t(
+                  'Charged when the request carries no size and no default price is set.'
+                )}
+              </FieldDescription>
+              <FormMessage />
+            </Field>
+          </FormItem>
+        )}
+      />
+    </FieldGroup>
+  )
+
   const warnings = useMemo(() => {
     const nextWarnings: string[] = []
+    const hasFixedVideo =
+      !!editData?.videoPrice || !!editData?.videoSizePrice
     const hasConflict =
-      (!!editData?.price || !!editData?.videoPrice) &&
-      [
-        editData.price && editData.videoPrice,
-        editData.ratio,
-        editData.completionRatio,
-        editData.cacheRatio,
-        editData.createCacheRatio,
-        editData.imageRatio,
-        editData.audioRatio,
-        editData.audioCompletionRatio,
-      ].some(hasValue)
+      (!!editData?.price && hasFixedVideo) ||
+      ((!!editData?.price || hasFixedVideo) &&
+        [
+          editData.ratio,
+          editData.completionRatio,
+          editData.cacheRatio,
+          editData.createCacheRatio,
+          editData.imageRatio,
+          editData.audioRatio,
+          editData.audioCompletionRatio,
+        ].some(hasValue))
 
     if (hasConflict) {
       nextWarnings.push(
@@ -694,6 +894,12 @@ export const ModelPricingEditorPanel = forwardRef<
 
   const buildSubmitData = useCallback(
     (values: ModelPricingFormValues) => {
+      const isVideoTab = pricingMode === 'video-per-request'
+      const effectiveBillingMode: PricingMode = isVideoTab
+        ? values.videoMode === 'per_second'
+          ? 'video-per-second'
+          : 'video-per-request'
+        : pricingMode
       const data: ModelRatioData = {
         name: values.name.trim(),
         ...(editData?.pluginBillingExpr ||
@@ -701,7 +907,7 @@ export const ModelPricingEditorPanel = forwardRef<
         Object.keys(pluginExpressions).length
           ? { pluginBillingExpr: pluginExpressions }
           : {}),
-        billingMode: pricingMode,
+        billingMode: effectiveBillingMode,
         price: values.price || '',
         videoPrice: values.videoPrice || '',
         ratio: values.ratio || '',
@@ -711,6 +917,30 @@ export const ModelPricingEditorPanel = forwardRef<
         imageRatio: values.imageRatio || '',
         audioRatio: values.audioRatio || '',
         audioCompletionRatio: values.audioCompletionRatio || '',
+      }
+
+      if (isVideoTab) {
+        const sizePrices: Record<string, number> = {}
+        for (const row of values.videoSizes ?? []) {
+          const key = row.size.trim()
+          if (!key) continue
+          const price = Number(row.price)
+          if (Number.isFinite(price) && price > 0) sizePrices[key] = price
+        }
+        const defaultPrice = Number(values.videoDefaultPrice)
+        const hasDefault =
+          values.videoDefaultPrice !== '' &&
+          Number.isFinite(defaultPrice) &&
+          defaultPrice > 0
+        if (hasDefault || Object.keys(sizePrices).length > 0) {
+          data.videoSizePrice = JSON.stringify({
+            mode: values.videoMode ?? 'per_request',
+            ...(hasDefault ? { default_price: defaultPrice } : {}),
+            ...(Object.keys(sizePrices).length > 0
+              ? { size_prices: sizePrices }
+              : {}),
+          })
+        }
       }
 
       if (pricingMode === 'tiered_expr') {
@@ -1188,45 +1418,11 @@ export const ModelPricingEditorPanel = forwardRef<
                       </FieldGroup>
                     </TabsContent>
 
-                    <TabsContent value='video-per-request' className='pt-0'>
-                      <FieldGroup className='gap-5'>
-                        <FormField
-                          control={form.control}
-                          name='videoPrice'
-                          render={({ field }) => (
-                            <FormItem className='contents'>
-                              <Field>
-                                <FormLabel>{t('Video fixed price')}</FormLabel>
-                                <InputGroup className='has-[[data-pricing-error]]:h-auto has-[[data-pricing-error]]:flex-wrap'>
-                                  <InputGroupAddon>
-                                    {currency.symbol}
-                                  </InputGroupAddon>
-                                  <FormControl>
-                                    <PricingAmountInput
-                                      {...field}
-                                      value={field.value ?? ''}
-                                      currency={currency}
-                                      grouped
-                                      placeholder='0.10'
-                                      onChange={field.onChange}
-                                    />
-                                  </FormControl>
-                                  <InputGroupAddon align='inline-end'>
-                                    {t('per video request')}
-                                  </InputGroupAddon>
-                                </InputGroup>
-                                <FormDescription>
-                                  {t(
-                                    'Cost in {{currency}} per video request, without duration or resolution multipliers.',
-                                    { currency: currency.label }
-                                  )}
-                                </FormDescription>
-                                <FormMessage />
-                              </Field>
-                            </FormItem>
-                          )}
-                        />
-                      </FieldGroup>
+                    <TabsContent
+                      value='video-per-request'
+                      className='pt-0'
+                    >
+                      {videoPricingEditor}
                     </TabsContent>
 
                     <TabsContent value='tiered_expr' className='pt-0'>

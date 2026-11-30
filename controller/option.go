@@ -27,6 +27,7 @@ import (
 var completionRatioMetaOptionKeys = []string{
 	"ModelPrice",
 	"VideoModelPrice",
+	"VideoModelSizePrice",
 	"ModelRatio",
 	"CompletionRatio",
 	"CacheRatio",

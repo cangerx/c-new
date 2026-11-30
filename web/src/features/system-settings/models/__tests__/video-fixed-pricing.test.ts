@@ -28,6 +28,7 @@ describe('video fixed pricing', () => {
     const rows = buildModelSnapshots({
       modelPrice: '{"standard-fixed":0.1}',
       videoModelPrice: '{"video-fixed":0.25}',
+    videoSizePrice: '{}',
       modelRatio: '{}',
       cacheRatio: '{}',
       createCacheRatio: '{}',

@@ -69,6 +69,7 @@ var ErrModelPricingConflict = errors.New("model pricing changed; reload before s
 var modelPricingOptionKeys = []string{
 	"AudioCompletionRatio", "AudioRatio", "CacheRatio", "CompletionRatio",
 	"CreateCacheRatio", "ImageRatio", "ModelPrice", "ModelRatio",
+	"VideoModelPrice", "VideoModelSizePrice",
 	"billing_setting.billing_expr", "billing_setting.billing_mode", billing_setting.PluginBillingExprOption,
 }
 
@@ -612,6 +613,12 @@ func validateModelPricing(name string, values, previous PricingValues) error {
 			}
 			continue
 		}
+		if key == "VideoModelSizePrice" {
+			if err := validateVideoModelSizePriceValue(name, value); err != nil {
+				return err
+			}
+			continue
+		}
 		number, ok := value.(float64)
 		if !ok || math.IsNaN(number) || math.IsInf(number, 0) || number < 0 {
 			return fmt.Errorf("%s must be a finite, non-negative number", key)
@@ -622,6 +629,44 @@ func validateModelPricing(name string, values, previous PricingValues) error {
 			if _, builtin := billing_setting.GetBuiltinBillingExpr(name); !builtin {
 				return errors.New("billing expression is required")
 			}
+		}
+	}
+	return nil
+}
+
+// validateVideoModelSizePriceValue checks one model's entry of the
+// VideoModelSizePrice option: mode, default price and per-size prices.
+func validateVideoModelSizePriceValue(name string, value any) error {
+	entry, ok := value.(map[string]any)
+	if !ok || entry == nil {
+		return fmt.Errorf("model %s: VideoModelSizePrice must be an object", name)
+	}
+	mode, _ := entry["mode"].(string)
+	if mode != "per_request" && mode != "per_second" {
+		return fmt.Errorf("model %s: video size price mode must be per_request or per_second", name)
+	}
+	validatePrice := func(label string, price any) error {
+		number, ok := price.(float64)
+		if !ok || math.IsNaN(number) || math.IsInf(number, 0) || number < 0 {
+			return fmt.Errorf("model %s: video size %s must be a finite, non-negative number", name, label)
+		}
+		return nil
+	}
+	if raw, exists := entry["default_price"]; exists {
+		if err := validatePrice("default price", raw); err != nil {
+			return err
+		}
+	}
+	sizePrices, ok := entry["size_prices"].(map[string]any)
+	if !ok && entry["size_prices"] != nil {
+		return fmt.Errorf("model %s: video size_prices must be an object", name)
+	}
+	for size, price := range sizePrices {
+		if strings.TrimSpace(size) == "" {
+			return fmt.Errorf("model %s: video size_prices keys must not be empty", name)
+		}
+		if err := validatePrice(fmt.Sprintf("price for %s", size), price); err != nil {
+			return err
 		}
 	}
 	return nil

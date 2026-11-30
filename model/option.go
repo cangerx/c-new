@@ -156,6 +156,7 @@ func InitOptionMap() {
 	common.OptionMap["ModelRatio"] = ratio_setting.ModelRatio2JSONString()
 	common.OptionMap["ModelPrice"] = ratio_setting.ModelPrice2JSONString()
 	common.OptionMap["VideoModelPrice"] = ratio_setting.VideoModelPrice2JSONString()
+	common.OptionMap["VideoModelSizePrice"] = ratio_setting.VideoModelSizePrice2JSONString()
 	common.OptionMap["CacheRatio"] = ratio_setting.CacheRatio2JSONString()
 	common.OptionMap["CreateCacheRatio"] = ratio_setting.CreateCacheRatio2JSONString()
 	common.OptionMap["GroupRatio"] = ratio_setting.GroupRatio2JSONString()
@@ -684,6 +685,8 @@ func updateOptionMap(key string, value string) (err error) {
 		err = ratio_setting.UpdateModelPriceByJSONString(value)
 	case "VideoModelPrice":
 		err = ratio_setting.UpdateVideoModelPriceByJSONString(value)
+	case "VideoModelSizePrice":
+		err = ratio_setting.UpdateVideoModelSizePriceByJSONString(value)
 	case "CacheRatio":
 		err = ratio_setting.UpdateCacheRatioByJSONString(value)
 	case "CreateCacheRatio":
@@ -719,7 +722,7 @@ func updateOptionMap(key string, value string) (err error) {
 	}
 	if err == nil {
 		switch key {
-		case "ModelRatio", "ModelPrice", "VideoModelPrice", "CompletionRatio", "CacheRatio", "CreateCacheRatio", "ImageRatio", "AudioRatio", "AudioCompletionRatio":
+		case "ModelRatio", "ModelPrice", "VideoModelPrice", "VideoModelSizePrice", "CompletionRatio", "CacheRatio", "CreateCacheRatio", "ImageRatio", "AudioRatio", "AudioCompletionRatio":
 			InvalidatePricingCache()
 		}
 	}

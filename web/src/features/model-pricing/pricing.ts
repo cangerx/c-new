@@ -37,6 +37,7 @@ import type { ModelPricingEntry } from './api'
 export const PRICING_KEYS = [
   'ModelPrice',
   'VideoModelPrice',
+  'VideoModelSizePrice',
   'ModelRatio',
   'CompletionRatio',
   'CacheRatio',
@@ -51,11 +52,16 @@ export const PRICING_KEYS = [
 export type PricingKey = (typeof PRICING_KEYS)[number]
 export type PricingValues = Partial<
   Record<
-    Exclude<PricingKey, 'billing_setting.plugin_billing_expr'>,
+    Exclude<
+      PricingKey,
+      'billing_setting.plugin_billing_expr' | 'VideoModelSizePrice'
+    >,
     number | string
   >
 > & {
   'billing_setting.plugin_billing_expr'?: Record<string, string>
+  /** Per-model video size pricing config: { mode, default_price, size_prices }. */
+  'VideoModelSizePrice'?: Record<string, unknown>
 }
 export type PricingOptions = Record<PricingKey, string>
 
@@ -142,6 +148,7 @@ export function modelPricingDisplay(
 export const pricingFieldMap = {
   price: 'ModelPrice',
   videoPrice: 'VideoModelPrice',
+  videoSizePrice: 'VideoModelSizePrice',
   ratio: 'ModelRatio',
   completionRatio: 'CompletionRatio',
   cacheRatio: 'CacheRatio',
@@ -176,6 +183,7 @@ export function pricingRows(options: PricingOptions): ModelPricingSnapshot[] {
   return buildModelSnapshots({
     modelPrice: options.ModelPrice,
     videoModelPrice: options.VideoModelPrice,
+    videoSizePrice: options.VideoModelSizePrice,
     modelRatio: options.ModelRatio,
     completionRatio: options.CompletionRatio,
     cacheRatio: options.CacheRatio,
@@ -234,6 +242,7 @@ export function pricingRow(
   const row = pricingRows(options).find((entry) => entry.name === name)
   let billingMode: ModelRatioData['billingMode'] = 'per-token'
   if (row?.billingMode === 'tiered_expr') billingMode = 'tiered_expr'
+  else if (row?.billingMode === 'video-per-second') billingMode = 'video-per-second'
   else if (row?.videoPrice) billingMode = 'video-per-request'
   else if (row?.price) billingMode = 'per-request'
   return {
@@ -255,19 +264,26 @@ export function pricingFromDraft(data: ModelRatioData): PricingValues {
   for (const [field, key] of Object.entries(pricingFieldMap)) {
     const value = data[field as keyof typeof pricingFieldMap]
     if (value === undefined || value === '') continue
+    if (key === 'VideoModelSizePrice') {
+      // 尺寸价格是该模型的整体配置对象，不走数字校验通道。
+      if (isVideoMode(data.billingMode)) {
+        values[key] = parseVideoSizePriceDraft(data.videoSizePrice as string)
+      }
+      continue
+    }
     const number = Number(value)
     if (!Number.isFinite(number) || number < 0) {
       throw new Error(t('Enter a finite, non-negative price'))
     }
     if (
       data.billingMode === 'tiered_expr' ||
-      (data.billingMode === 'per-request'
-        ? key === 'ModelPrice'
-        : data.billingMode === 'video-per-request'
-          ? key === 'VideoModelPrice'
+      (isVideoMode(data.billingMode)
+        ? key === 'VideoModelPrice'
+        : data.billingMode === 'per-request'
+          ? key === 'ModelPrice'
           : key !== 'ModelPrice')
     ) {
-      values[key] = number
+      ;(values as Record<string, number | string>)[key] = number
     }
   }
   if (data.billingMode === 'tiered_expr') {
@@ -277,6 +293,55 @@ export function pricingFromDraft(data: ModelRatioData): PricingValues {
     )
   }
   return values
+}
+
+function isVideoMode(mode: ModelRatioData['billingMode'] | undefined): boolean {
+  return mode === 'video-per-request' || mode === 'video-per-second'
+}
+
+/** Validates one model's video size pricing draft into its stored object form. */
+export function parseVideoSizePriceDraft(draft: string): Record<string, unknown> {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(draft)
+  } catch {
+    throw new Error(t('Video size pricing must be valid JSON'))
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error(t('Video size pricing must be a JSON object'))
+  }
+  const entry = parsed as Record<string, unknown>
+  if (entry.mode !== 'per_request' && entry.mode !== 'per_second') {
+    throw new Error(t('Video size pricing mode must be per_request or per_second'))
+  }
+  const parsePrice = (value: unknown) => {
+    if (value === undefined || value === '' || typeof value === 'boolean') {
+      throw new Error(t('Enter a finite, non-negative price'))
+    }
+    const number = Number(value)
+    if (!Number.isFinite(number) || number < 0) {
+      throw new Error(t('Enter a finite, non-negative price'))
+    }
+    return number
+  }
+  const result: Record<string, unknown> = { mode: entry.mode }
+  if (entry.default_price !== undefined && entry.default_price !== null) {
+    result.default_price = parsePrice(entry.default_price)
+  }
+  if (entry.size_prices !== undefined && entry.size_prices !== null) {
+    if (typeof entry.size_prices !== 'object' || Array.isArray(entry.size_prices)) {
+      throw new Error(t('Video size prices must be a JSON object'))
+    }
+    const sizePrices: Record<string, number> = {}
+    for (const [size, price] of Object.entries(entry.size_prices)) {
+      if (!String(size).trim()) {
+        throw new Error(t('Video size keys must not be empty'))
+      }
+      sizePrices[size] = parsePrice(price)
+    }
+    result.size_prices = sizePrices
+  }
+  return result
 }
 
 export function applyPricingDraft(
@@ -365,7 +430,7 @@ export function pricingValuesByModel(
         continue
       }
       const model = models.get(name) ?? {}
-      model[key] = value
+      ;(model as Record<string, unknown>)[key] = value
       models.set(name, model)
     }
   }
@@ -399,7 +464,7 @@ export function applyPriceSyncSelections(
           PRICING_KEYS.includes(key) &&
           key !== 'billing_setting.plugin_billing_expr'
         ) {
-          next[key] = value
+          ;(next as Record<string, unknown>)[key] = value
         }
       }
     }
