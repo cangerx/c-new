@@ -415,7 +415,12 @@ export function pricingValuesByModel(
       throw new Error(t('Pricing must be a JSON object'))
     }
     for (const [name, value] of Object.entries(map)) {
-      if (typeof value !== 'number' && typeof value !== 'string') {
+      if (key === 'VideoModelSizePrice') {
+        // 尺寸定价是嵌套配置对象：{ mode, default_price, size_prices }。
+        if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+          throw new Error(t('Invalid pricing value'))
+        }
+      } else if (typeof value !== 'number' && typeof value !== 'string') {
         throw new Error(t('Invalid pricing value'))
       }
       if (key === 'billing_setting.plugin_billing_expr') {
@@ -435,6 +440,36 @@ export function pricingValuesByModel(
     }
   }
   return models
+}
+
+const canonicalPricingValue = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(canonicalPricingValue)
+  if (value !== null && typeof value === 'object') {
+    return Object.keys(value as Record<string, unknown>)
+      .sort()
+      .reduce<Record<string, unknown>>((acc, key) => {
+        acc[key] = canonicalPricingValue(
+          (value as Record<string, unknown>)[key]
+        )
+        return acc
+      }, {})
+  }
+  return value
+}
+
+/** Video size pricing configs are objects: compare by canonical JSON. */
+export function samePricingValue(
+  key: PricingKey,
+  a: unknown,
+  b: unknown
+): boolean {
+  if (key === 'VideoModelSizePrice') {
+    return (
+      JSON.stringify(canonicalPricingValue(a ?? null)) ===
+      JSON.stringify(canonicalPricingValue(b ?? null))
+    )
+  }
+  return a === b
 }
 
 export function applyPriceSyncSelections(

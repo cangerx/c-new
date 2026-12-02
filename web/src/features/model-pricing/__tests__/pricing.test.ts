@@ -25,6 +25,7 @@ import {
   pricingFromDraft,
   pricingOptions,
   pricingRow,
+  pricingValuesByModel,
 } from '../pricing'
 
 describe('shared model pricing', () => {
@@ -248,5 +249,54 @@ it('commits source provider edits while preserving target providers during batch
   expect(JSON.parse(after[key])).toEqual({
     'alpha::source': '3',
     'beta::target': '2',
+  })
+})
+
+describe('video size pricing change flow', () => {
+  const sizeConfig = {
+    mode: 'per_request',
+    default_price: 1,
+    size_prices: { '720p': 1, '1080p': 1.5 },
+  }
+
+  it('accepts object values for VideoModelSizePrice', () => {
+    const options = pricingOptions({
+      VideoModelSizePrice: JSON.stringify({ 'video-model': sizeConfig }),
+    })
+    const models = pricingValuesByModel(options)
+    expect(models.get('video-model')?.['VideoModelSizePrice']).toEqual(sizeConfig)
+  })
+
+  it('rejects non-object VideoModelSizePrice entries', () => {
+    const options = pricingOptions({
+      VideoModelSizePrice: JSON.stringify({ 'video-model': 3 }),
+    })
+    expect(() => pricingValuesByModel(options)).toThrow()
+  })
+
+  it('does not flag equal size configs as dirty across parses', () => {
+    const before = pricingOptions({
+      VideoModelSizePrice: JSON.stringify({ 'video-model': sizeConfig }),
+    })
+    // Simulates a fresh parse from the saved snapshot: different object identity.
+    const after = pricingOptions({
+      VideoModelSizePrice: JSON.stringify({ 'video-model': { ...sizeConfig } }),
+    })
+    const snapshot = { entries: [], empty_version: 'v0' } as never
+    expect(buildPricingChanges(snapshot, before, after)).toEqual([])
+  })
+
+  it('emits one change with nested pricing when the config changes', () => {
+    const before = pricingOptions({
+      VideoModelSizePrice: JSON.stringify({ 'video-model': sizeConfig }),
+    })
+    const changed = { ...sizeConfig, default_price: 2 }
+    const after = pricingOptions({
+      VideoModelSizePrice: JSON.stringify({ 'video-model': changed }),
+    })
+    const snapshot = { entries: [], empty_version: 'v0' } as never
+    const changes = buildPricingChanges(snapshot, before, after)
+    expect(changes).toHaveLength(1)
+    expect(changes[0].pricing['VideoModelSizePrice']).toEqual(changed)
   })
 })

@@ -41,6 +41,7 @@ import {
   type PricingValues,
   type CacheWriteMode,
   type LegacyBillingDetails,
+  samePricingValue,
 } from './pricing'
 
 export type ModelPricingDescription = {
@@ -193,7 +194,7 @@ export function buildPricingChanges(
     const dirty = PRICING_KEYS.filter((key) =>
       key === 'billing_setting.plugin_billing_expr'
         ? !pluginExpressionsEqual(oldValues[key], newValues[key])
-        : oldValues[key] !== newValues[key]
+        : !samePricingValue(key, oldValues[key], newValues[key])
     )
     if (!dirty.length) continue
     const entry = entries.get(name)
