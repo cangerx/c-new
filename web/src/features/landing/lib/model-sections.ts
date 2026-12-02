@@ -23,9 +23,9 @@ export const modelSections: ModelSectionConfig[] = [
   {
     id: 'domestic-models',
     pill: '文本大模型',
-    heading: '国产旗舰大语言模型矩阵',
+    heading: '全球旗舰大语言模型',
     subheading:
-      '聚合国内最强推理与长文本模型，全链路高速调度，提供稳定可靠的底层支撑体系。',
+      '聚合国际与国产第一梯队模型，全链路高速调度，提供稳定可靠的底层支撑体系。',
     bannerClass: 'bg-gradient-to-br from-blue-950 via-slate-900 to-indigo-950',
     bannerMutedClass: 'text-blue-100/70',
     showHatch: true,
