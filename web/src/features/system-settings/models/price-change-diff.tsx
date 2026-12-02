@@ -29,10 +29,13 @@ import type { PricingSyncValues } from '../types'
 import {
   getPriceChangeKind,
   hasPricingValue,
+  hasVideoSizeEntryPrice,
+  parseVideoSizeEntry,
   type ModelPricingSnapshot,
   type ModelRow,
   type PriceChangeKind,
 } from './model-pricing-snapshots'
+import { formatPricingNumber } from './pricing-format'
 import {
   getSyncExpressionPricing,
   getSyncPriceLines,
@@ -110,6 +113,40 @@ function getExpressionGroups(
   return groups
 }
 
+// Video pricing lines: default price, every configured size, and the fixed
+// fallback price, in the same $-amount style as the sync price lines.
+function getVideoPriceGroups(
+  snapshot: ModelPricingSnapshot,
+  t: Translate
+): PriceGroup[] {
+  const lines: PriceLine[] = []
+  const entry = parseVideoSizeEntry(snapshot.videoSizePrice)
+  if (entry && hasVideoSizeEntryPrice(entry)) {
+    const unit = snapshot.billingMode === 'video-per-second'
+      ? t('per second')
+      : t('per video request')
+    if (entry.default_price !== undefined && entry.default_price > 0) {
+      lines.push({
+        label: t('Default price'),
+        value: `$${formatPricingNumber(entry.default_price)} ${unit}`,
+      })
+    }
+    for (const [size, price] of Object.entries(entry.size_prices ?? {})) {
+      lines.push({
+        label: size,
+        value: `$${formatPricingNumber(price)} ${unit}`,
+      })
+    }
+  }
+  if (hasPricingValue(snapshot.videoPrice)) {
+    lines.push({
+      label: t('Fallback video price'),
+      value: `$${snapshot.videoPrice} ${t('per video request')}`,
+    })
+  }
+  return lines.length > 0 ? [{ key: 'video', lines }] : []
+}
+
 function getPriceGroups(
   snapshot: ModelPricingSnapshot | undefined,
   t: Translate
@@ -133,6 +170,7 @@ function getPriceGroups(
     }
     const lines = getSyncPriceLines(values, t)
     if (lines.length > 0) groups.push({ key: '', lines })
+    groups.push(...getVideoPriceGroups(snapshot, t))
   }
   const providers = Object.entries(snapshot.pluginBillingExpr ?? {}).sort(
     ([a], [b]) => a.localeCompare(b)

@@ -72,6 +72,8 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
   const isTokenBased = isTokenBasedModel(model)
   const isVideoPerRequest = isVideoPerRequestModel(model)
   const isVideoPerSecond = isVideoPerSecondModel(model)
+  const isVideoPriced = isVideoPricedModel(model)
+  const videoSizeEntries = Object.entries(model.video_size_prices ?? {})
   const tokenUnitLabel = tokenUnit === 'K' ? '1K' : '1M'
   const tags = parseTags(props.model.tags)
   const groups = props.model.enable_groups || []
@@ -256,6 +258,66 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
         </span>
       </div>
     ))
+  } else if (isVideoPriced && videoSizeEntries.length > 0) {
+    // 按尺寸列价格，参考视频模型广场的逐尺寸展示。
+    const sizeUnit = isVideoPerSecond ? t('second') : t('video request')
+    priceSummary = (
+      <div className='col-span-full flex min-w-0 flex-col gap-1'>
+        {videoSizeEntries.map(([size, price]) => (
+          <div
+            key={size}
+            className='flex min-w-0 items-baseline justify-between gap-2'
+          >
+            <span className='text-muted-foreground truncate text-xs'>
+              {size}
+            </span>
+            <span className='font-mono text-sm font-semibold tabular-nums'>
+              {formatRequestPrice(
+                {
+                  ...model,
+                  video_size_prices: undefined,
+                  video_default_price: undefined,
+                  video_model_price: undefined,
+                  model_price: price,
+                },
+                showRechargePrice,
+                priceRate,
+                usdExchangeRate,
+                props.selectedGroup
+              )}
+              <span className='text-muted-foreground text-xs font-normal'>
+                {' '}
+                / {sizeUnit}
+              </span>
+            </span>
+          </div>
+        ))}
+        {typeof model.video_default_price === 'number' &&
+          model.video_default_price > 0 && (
+          <div className='flex min-w-0 items-baseline justify-between gap-2'>
+            <span className='text-muted-foreground truncate text-xs'>
+              {t('Default price')}
+            </span>
+            <span className='text-muted-foreground font-mono text-xs tabular-nums'>
+              {formatRequestPrice(
+                {
+                  ...model,
+                  video_size_prices: undefined,
+                  video_default_price: undefined,
+                  video_model_price: undefined,
+                  model_price: model.video_default_price,
+                },
+                showRechargePrice,
+                priceRate,
+                usdExchangeRate,
+                props.selectedGroup
+              )}
+              <span> / {sizeUnit}</span>
+            </span>
+          </div>
+        )}
+      </div>
+    )
   } else {
     priceSummary = (
       <div className='col-span-full flex min-w-0 flex-col gap-1'>

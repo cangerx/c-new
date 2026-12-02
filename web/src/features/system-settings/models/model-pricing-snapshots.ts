@@ -96,7 +96,7 @@ const ratioToPrice = (ratio?: string, denominator?: string) => {
   return formatPricingNumber(ratioNumber * denominatorNumber)
 }
 
-const parseVideoSizeEntry = (
+export const parseVideoSizeEntry = (
   value?: string
 ): VideoSizePriceEntry | null => {
   if (!hasPricingValue(value)) return null
@@ -110,7 +110,7 @@ const parseVideoSizeEntry = (
   return parsed
 }
 
-const hasVideoSizeEntryPrice = (entry: VideoSizePriceEntry) =>
+export const hasVideoSizeEntryPrice = (entry: VideoSizePriceEntry) =>
   (typeof entry.default_price === 'number' && entry.default_price > 0) ||
   (entry.size_prices !== undefined &&
     Object.values(entry.size_prices).some((price) => price > 0))
