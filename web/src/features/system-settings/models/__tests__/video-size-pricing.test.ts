@@ -123,6 +123,38 @@ describe('video size pricing drafts', () => {
     expect(() => parseVideoSizePriceDraft(draft)).toThrow()
   })
 
+  it('round-trips reference prices through the draft', () => {
+    const values = pricingFromDraft({
+      name: 'video-model',
+      billingMode: 'video-per-second',
+      videoSizePrice: JSON.stringify({
+        mode: 'per_second',
+        default_price: 0.01,
+        size_prices: { '720p': 0.341 },
+        reference_prices: { '720p': 0.5 },
+      }),
+    })
+    expect(values['VideoModelSizePrice']).toEqual({
+      mode: 'per_second',
+      default_price: 0.01,
+      size_prices: { '720p': 0.341 },
+      reference_prices: { '720p': 0.5 },
+    })
+  })
+
+  it('rejects an invalid reference price table', () => {
+    expect(() =>
+      parseVideoSizePriceDraft(
+        JSON.stringify({ mode: 'per_request', reference_prices: 'x' })
+      )
+    ).toThrow()
+    expect(() =>
+      parseVideoSizePriceDraft(
+        JSON.stringify({ mode: 'per_request', reference_prices: { '720p': -1 } })
+      )
+    ).toThrow()
+  })
+
   it('keeps both video keys for video modes and drops them elsewhere', () => {
     const values = pricingFromDraft({
       name: 'video-model',

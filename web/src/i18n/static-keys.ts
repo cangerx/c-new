@@ -630,4 +630,10 @@ export const STATIC_I18N_KEYS = [
   'Video size keys must not be empty',
   'Video size pricing',
   'JSON map of video model → { mode: per_request|per_second, default_price, size_prices: { size: price } }.',
+
+  // Reference video price labels (fork).
+  'With reference video',
+  'No reference video',
+  'Price without reference video',
+  'Price with reference video',
 ] as const

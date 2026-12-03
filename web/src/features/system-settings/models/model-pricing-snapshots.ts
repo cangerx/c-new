@@ -43,6 +43,7 @@ export type VideoSizePriceEntry = {
   mode?: string
   default_price?: number
   size_prices?: Record<string, number>
+  reference_prices?: Record<string, number>
 }
 
 export type ModelPricingSnapshot = {
@@ -128,12 +129,17 @@ const canonicalVideoSizePrice = (entry: VideoSizePriceEntry) =>
         a.localeCompare(b)
       )
     ),
+    reference_prices: Object.fromEntries(
+      Object.entries(entry.reference_prices ?? {}).sort(([a], [b]) =>
+        a.localeCompare(b)
+      )
+    ),
   })
 
 export type VideoSizePriceFormValues = {
   videoMode: 'per_request' | 'per_second'
   videoDefaultPrice: string
-  videoSizes: { size: string; price: string }[]
+  videoSizes: { size: string; price: string; refPrice?: string }[]
 }
 
 /** Converts one model's stored size pricing JSON into editor form values. */
@@ -149,6 +155,10 @@ export const videoSizePriceToForm = (json?: string): VideoSizePriceFormValues =>
     videoSizes: Object.entries(entry.size_prices ?? {}).map(([size, price]) => ({
       size,
       price: String(price),
+      refPrice:
+        entry.reference_prices?.[size] !== undefined
+          ? String(entry.reference_prices[size])
+          : '',
     })),
   }
 }

@@ -48,7 +48,13 @@ export const createModelPricingSchema = (t: (key: string) => string) =>
     videoMode: z.enum(['per_request', 'per_second']).optional(),
     videoDefaultPrice: z.string().optional(),
     videoSizes: z
-      .array(z.object({ size: z.string(), price: z.string() }))
+      .array(
+        z.object({
+          size: z.string(),
+          price: z.string(),
+          refPrice: z.string().optional(),
+        })
+      )
       .optional(),
     ratio: z.string().optional(),
     cacheRatio: z.string().optional(),

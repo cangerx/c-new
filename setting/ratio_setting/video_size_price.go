@@ -19,10 +19,13 @@ const (
 // resolution. SizePrices keys may hold either a frame size ("1280x720") or a
 // resolution label ("720p"); a miss falls back to DefaultPrice, and a model
 // without a usable price falls back to the VideoModelPrice chain.
+// ReferencePrices prices the same keys when the request carries a reference
+// video; a missing key falls back to the SizePrices entry.
 type VideoModelSizePriceConfig struct {
-	Mode         string             `json:"mode"`
-	DefaultPrice float64            `json:"default_price"`
-	SizePrices   map[string]float64 `json:"size_prices"`
+	Mode            string             `json:"mode"`
+	DefaultPrice    float64            `json:"default_price"`
+	SizePrices      map[string]float64 `json:"size_prices"`
+	ReferencePrices map[string]float64 `json:"reference_prices,omitempty"`
 }
 
 func (c VideoModelSizePriceConfig) validate(model string) error {
@@ -40,6 +43,14 @@ func (c VideoModelSizePriceConfig) validate(model string) error {
 		}
 		if math.IsNaN(price) || math.IsInf(price, 0) || price < 0 {
 			return fmt.Errorf("model %s: video size price for %s must be a finite, non-negative number", model, size)
+		}
+	}
+	for size, price := range c.ReferencePrices {
+		if strings.TrimSpace(size) == "" {
+			return fmt.Errorf("model %s: video reference price keys must not be empty", model)
+		}
+		if math.IsNaN(price) || math.IsInf(price, 0) || price < 0 {
+			return fmt.Errorf("model %s: video reference price for %s must be a finite, non-negative number", model, size)
 		}
 	}
 	return nil
@@ -92,18 +103,28 @@ func HasVideoModelSizePrice(name string) bool {
 }
 
 // ResolveVideoSizePrice picks the price for one video task. size is the frame
-// size ("1280x720"), resolution an optional label ("720p"). Lookup order:
-// exact size → resolution → default price. The second return value reports
-// whether a configured price was found at all.
-func ResolveVideoSizePrice(name, size, resolution string) (float64, bool) {
+// size ("1280x720"), resolution an optional label ("720p"), and
+// hasVideoReference selects the reference-video price table when the request
+// carries a reference video. Lookup order: exact size → resolution → default
+// price, with reference prices falling back to the plain size prices. The
+// second return value reports whether a configured price was found at all.
+func ResolveVideoSizePrice(name, size, resolution string, hasVideoReference bool) (float64, bool) {
 	config, ok := GetVideoModelSizePriceConfig(name)
 	if !ok {
 		return 0, false
 	}
-	if price, ok := lookupVideoSizePrice(config, size); ok {
+	if hasVideoReference {
+		if price, ok := lookupVideoSizePrice(config.ReferencePrices, size); ok {
+			return price, true
+		}
+		if price, ok := lookupVideoSizePrice(config.ReferencePrices, resolution); ok {
+			return price, true
+		}
+	}
+	if price, ok := lookupVideoSizePrice(config.SizePrices, size); ok {
 		return price, true
 	}
-	if price, ok := lookupVideoSizePrice(config, resolution); ok {
+	if price, ok := lookupVideoSizePrice(config.SizePrices, resolution); ok {
 		return price, true
 	}
 	if config.DefaultPrice > 0 {
@@ -112,15 +133,15 @@ func ResolveVideoSizePrice(name, size, resolution string) (float64, bool) {
 	return 0, false
 }
 
-func lookupVideoSizePrice(config VideoModelSizePriceConfig, key string) (float64, bool) {
-	if key == "" {
+func lookupVideoSizePrice(prices map[string]float64, key string) (float64, bool) {
+	if key == "" || len(prices) == 0 {
 		return 0, false
 	}
-	if price, ok := config.SizePrices[key]; ok && price > 0 {
+	if price, ok := prices[key]; ok && price > 0 {
 		return price, true
 	}
 	normalized := strings.ToLower(strings.TrimSpace(key))
-	for size, price := range config.SizePrices {
+	for size, price := range prices {
 		if strings.ToLower(strings.TrimSpace(size)) == normalized && price > 0 {
 			return price, true
 		}

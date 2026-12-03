@@ -7857,7 +7857,12 @@
     "Fixed video request price": "Fixed video request price",
     "Video fixed price": "Video fixed price",
     "per video request": "per video request",
-    "Cost in {{currency}} per video request, without duration or resolution multipliers.": "Cost in {{currency}} per video request, without duration or resolution multipliers."
+    "Cost in {{currency}} per video request, without duration or resolution multipliers.": "Cost in {{currency}} per video request, without duration or resolution multipliers.",
+    "With reference video": "With reference video",
+    "No reference video": "No reference video",
+    "Price without reference video": "Price without reference video",
+    "Price with reference video": "Price with reference video",
+    "Key each row by frame size (e.g. 1280x720) or resolution (e.g. 720p); the second price applies when the request carries a reference video.": "Key each row by frame size (e.g. 1280x720) or resolution (e.g. 720p); the second price applies when the request carries a reference video."
   },
   "Availability": "Availability",
   "Avg gen": "Avg gen",

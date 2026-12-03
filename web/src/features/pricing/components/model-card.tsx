@@ -263,35 +263,45 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
     const sizeUnit = isVideoPerSecond ? t('second') : t('video request')
     priceSummary = (
       <div className='col-span-full flex min-w-0 flex-col gap-1'>
-        {videoSizeEntries.map(([size, price]) => (
-          <div
-            key={size}
-            className='flex min-w-0 items-baseline justify-between gap-2'
-          >
-            <span className='text-muted-foreground truncate text-xs'>
-              {size}
-            </span>
-            <span className='font-mono text-sm font-semibold tabular-nums'>
-              {formatRequestPrice(
-                {
-                  ...model,
-                  video_size_prices: undefined,
-                  video_default_price: undefined,
-                  video_model_price: undefined,
-                  model_price: price,
-                },
-                showRechargePrice,
-                priceRate,
-                usdExchangeRate,
-                props.selectedGroup
-              )}
-              <span className='text-muted-foreground text-xs font-normal'>
-                {' '}
-                / {sizeUnit}
+        {videoSizeEntries.flatMap(([size, price]) => {
+          const referencePrice = model.video_reference_prices?.[size]
+          const rows = [
+            { label: size, price },
+          ]
+          if (referencePrice !== undefined) {
+            rows.push({ label: `${size} · ${t('With reference video')}`, price: referencePrice })
+          }
+          return rows.map((row) => (
+            <div
+              key={row.label}
+              className='flex min-w-0 items-baseline justify-between gap-2'
+            >
+              <span className='text-muted-foreground truncate text-xs'>
+                {row.label}
               </span>
-            </span>
-          </div>
-        ))}
+              <span className='font-mono text-sm font-semibold tabular-nums'>
+                {formatRequestPrice(
+                  {
+                    ...model,
+                    video_size_prices: undefined,
+                    video_default_price: undefined,
+                    video_reference_prices: undefined,
+                    video_model_price: undefined,
+                    model_price: row.price,
+                  },
+                  showRechargePrice,
+                  priceRate,
+                  usdExchangeRate,
+                  props.selectedGroup
+                )}
+                <span className='text-muted-foreground text-xs font-normal'>
+                  {' '}
+                  / {sizeUnit}
+                </span>
+              </span>
+            </div>
+          ))
+        })}
         {typeof model.video_default_price === 'number' &&
           model.video_default_price > 0 && (
           <div className='flex min-w-0 items-baseline justify-between gap-2'>

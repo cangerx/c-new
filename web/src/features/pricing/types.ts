@@ -77,6 +77,8 @@ export type PricingModel = {
   video_default_price?: number
   /** Price per task (or per second in per_second mode) keyed by size or resolution. */
   video_size_prices?: Record<string, number>
+  /** Price for the same keys when the request carries a reference video. */
+  video_reference_prices?: Record<string, number>
   cache_ratio?: number | null
   create_cache_ratio?: number | null
   image_ratio?: number | null

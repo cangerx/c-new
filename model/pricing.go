@@ -39,6 +39,7 @@ type Pricing struct {
 	VideoModelPrice        *float64                             `json:"video_model_price,omitempty"`
 	VideoDefaultPrice      *float64                             `json:"video_default_price,omitempty"`
 	VideoSizePrices        map[string]float64                   `json:"video_size_prices,omitempty"`
+	VideoReferencePrices   map[string]float64                   `json:"video_reference_prices,omitempty"`
 	OwnerBy                string                               `json:"owner_by"`
 	CompletionRatio        float64                              `json:"completion_ratio"`
 	CacheRatio             *float64                             `json:"cache_ratio,omitempty"`
@@ -396,6 +397,9 @@ func updatePricing() {
 			}
 			if len(sizeConfig.SizePrices) > 0 {
 				pricing.VideoSizePrices = sizeConfig.SizePrices
+			}
+			if len(sizeConfig.ReferencePrices) > 0 {
+				pricing.VideoReferencePrices = sizeConfig.ReferencePrices
 			}
 			pricing.QuotaType = 1
 		} else if findVideoPrice {

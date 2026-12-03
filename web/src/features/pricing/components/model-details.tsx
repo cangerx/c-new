@@ -885,30 +885,43 @@ function PriceSection(props: {
         </div>
         {isVideoPriced && videoSizeEntries.length > 0 && (
           <dl className='mt-3 space-y-1.5'>
-            {videoSizeEntries.map(([size, price]) => (
-              <div
-                key={size}
-                className='flex items-baseline justify-between'
-              >
-                <span className='text-muted-foreground text-sm'>{size}</span>
-                <span className='text-foreground font-mono text-sm tabular-nums'>
-                  {formatFixedPrice(
-                    {
-                      ...props.model,
-                      video_size_prices: undefined,
-                      video_default_price: undefined,
-                      video_model_price: undefined,
-                      model_price: price,
-                    },
-                    baseGroupKey,
-                    props.showRechargePrice,
-                    props.priceRate,
-                    props.usdExchangeRate,
-                    baseGroupRatioMap
-                  )}
-                </span>
-              </div>
-            ))}
+            {videoSizeEntries.flatMap(([size, price]) => {
+              const referencePrice = props.model.video_reference_prices?.[size]
+              const rows = [{ label: size, price }]
+              if (referencePrice !== undefined) {
+                rows.push({
+                  label: `${size} · ${t('With reference video')}`,
+                  price: referencePrice,
+                })
+              }
+              return rows.map((row) => (
+                <div
+                  key={row.label}
+                  className='flex items-baseline justify-between'
+                >
+                  <span className='text-muted-foreground text-sm'>
+                    {row.label}
+                  </span>
+                  <span className='text-foreground font-mono text-sm tabular-nums'>
+                    {formatFixedPrice(
+                      {
+                        ...props.model,
+                        video_size_prices: undefined,
+                        video_reference_prices: undefined,
+                        video_default_price: undefined,
+                        video_model_price: undefined,
+                        model_price: row.price,
+                      },
+                      baseGroupKey,
+                      props.showRechargePrice,
+                      props.priceRate,
+                      props.usdExchangeRate,
+                      baseGroupRatioMap
+                    )}
+                  </span>
+                </div>
+              ))
+            })}
             {isVideoPerSecond && (
               <p className='text-muted-foreground/40 mt-1 text-[10px]'>
                 {t('per second of generated video')}

@@ -619,7 +619,7 @@ export const ModelPricingEditorPanel = forwardRef<
   const videoSizes = watchedValues.videoSizes ?? []
   const updateVideoSizeRow = (
     index: number,
-    patch: Partial<{ size: string; price: string }>
+    patch: Partial<NonNullable<ModelPricingFormValues['videoSizes']>[number]>
   ) => {
     const next = videoSizes.map((row, i) =>
       i === index ? { ...row, ...patch } : row
@@ -629,7 +629,7 @@ export const ModelPricingEditorPanel = forwardRef<
   const addVideoSizeRow = () => {
     form.setValue(
       'videoSizes',
-      [...videoSizes, { size: '', price: '' }],
+      [...videoSizes, { size: '', price: '', refPrice: '' }],
       { shouldDirty: true }
     )
   }
@@ -716,7 +716,7 @@ export const ModelPricingEditorPanel = forwardRef<
         <FieldLabel>{t('Size prices')}</FieldLabel>
         <FieldDescription>
           {t(
-            'Key each row by frame size (e.g. 1280x720) or resolution (e.g. 720p).'
+            'Key each row by frame size (e.g. 1280x720) or resolution (e.g. 720p); the second price applies when the request carries a reference video.'
           )}
         </FieldDescription>
         <div className='space-y-2'>
@@ -737,7 +737,17 @@ export const ModelPricingEditorPanel = forwardRef<
                 grouped
                 placeholder='0.10'
                 onChange={(value) => updateVideoSizeRow(index, { price: value })}
-                aria-label={t('Price')}
+                aria-label={t('Price without reference video')}
+              />
+              <PricingAmountInput
+                value={row.refPrice ?? ''}
+                currency={currency}
+                grouped
+                placeholder='0.10'
+                onChange={(value) =>
+                  updateVideoSizeRow(index, { refPrice: value })
+                }
+                aria-label={t('Price with reference video')}
               />
               <Button
                 type='button'
@@ -921,11 +931,16 @@ export const ModelPricingEditorPanel = forwardRef<
 
       if (isVideoTab) {
         const sizePrices: Record<string, number> = {}
+        const referencePrices: Record<string, number> = {}
         for (const row of values.videoSizes ?? []) {
           const key = row.size.trim()
           if (!key) continue
           const price = Number(row.price)
           if (Number.isFinite(price) && price > 0) sizePrices[key] = price
+          const refPrice = Number(row.refPrice ?? '')
+          if (row.refPrice !== '' && Number.isFinite(refPrice) && refPrice > 0) {
+            referencePrices[key] = refPrice
+          }
         }
         const defaultPrice = Number(values.videoDefaultPrice)
         const hasDefault =
@@ -938,6 +953,9 @@ export const ModelPricingEditorPanel = forwardRef<
             ...(hasDefault ? { default_price: defaultPrice } : {}),
             ...(Object.keys(sizePrices).length > 0
               ? { size_prices: sizePrices }
+              : {}),
+            ...(Object.keys(referencePrices).length > 0
+              ? { reference_prices: referencePrices }
               : {}),
           })
         }

@@ -657,16 +657,18 @@ func validateVideoModelSizePriceValue(name string, value any) error {
 			return err
 		}
 	}
-	sizePrices, ok := entry["size_prices"].(map[string]any)
-	if !ok && entry["size_prices"] != nil {
-		return fmt.Errorf("model %s: video size_prices must be an object", name)
-	}
-	for size, price := range sizePrices {
-		if strings.TrimSpace(size) == "" {
-			return fmt.Errorf("model %s: video size_prices keys must not be empty", name)
+	for _, field := range []string{"size_prices", "reference_prices"} {
+		sizePrices, ok := entry[field].(map[string]any)
+		if !ok && entry[field] != nil {
+			return fmt.Errorf("model %s: video %s must be an object", name, field)
 		}
-		if err := validatePrice(fmt.Sprintf("price for %s", size), price); err != nil {
-			return err
+		for size, price := range sizePrices {
+			if strings.TrimSpace(size) == "" {
+				return fmt.Errorf("model %s: video %s keys must not be empty", name, field)
+			}
+			if err := validatePrice(fmt.Sprintf("price for %s", size), price); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

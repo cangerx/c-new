@@ -133,6 +133,100 @@ func GetTaskRequest(c *gin.Context) (TaskSubmitReq, error) {
 	return req, nil
 }
 
+// videoReferenceFieldNames lists the multipart form fields that carry a
+// reference video, mirroring the field names the task plugins read.
+var videoReferenceFieldNames = map[string]struct{}{
+	"video":            {},
+	"videos":           {},
+	"video_url":        {},
+	"video_urls":       {},
+	"reference_video":  {},
+	"reference_videos": {},
+	"input_video":      {},
+}
+
+// TaskSubmitHasVideoReference reports whether the task request carries a
+// reference video, for host-side price-variant selection. It mirrors the
+// detection the task plugins use: video_url items inside metadata.content
+// (Doubao/Seedance style), known reference-video members, and video files on
+// the multipart form. Unrecognized shapes count as "without" and keep the
+// plain price.
+func TaskSubmitHasVideoReference(c *gin.Context, req TaskSubmitReq) bool {
+	if taskMetadataHasVideoReference(req.Metadata) {
+		return true
+	}
+	if c == nil || c.Request == nil {
+		return false
+	}
+	if strings.Contains(strings.ToLower(c.GetHeader("Content-Type")), "multipart/form-data") {
+		form, err := common.ParseMultipartFormReusable(c)
+		if err == nil && form != nil {
+			for field, headers := range form.File {
+				if len(headers) == 0 {
+					continue
+				}
+				normalized := strings.ToLower(strings.TrimSpace(field))
+				if _, ok := videoReferenceFieldNames[normalized]; ok {
+					return true
+				}
+				for _, header := range headers {
+					if strings.HasPrefix(strings.ToLower(header.Header.Get("Content-Type")), "video/") {
+						return true
+					}
+				}
+			}
+		}
+	}
+	return false
+}
+
+func taskMetadataHasVideoReference(metadata map[string]any) bool {
+	if len(metadata) == 0 {
+		return false
+	}
+	for _, key := range []string{"video", "videos", "video_url", "video_urls", "reference_video", "reference_videos", "input_video"} {
+		if taskMetadataValueHasVideo(metadata[key]) {
+			return true
+		}
+	}
+	content, ok := metadata["content"]
+	if !ok {
+		return false
+	}
+	items, ok := content.([]any)
+	if !ok {
+		return false
+	}
+	// Doubao/Seedance style: content items carry a video_url member or the
+	// literal type "video_url".
+	for _, item := range items {
+		object, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		if item_type, ok := object["type"].(string); ok && item_type == "video_url" {
+			return true
+		}
+		if url := object["video_url"]; url != nil && url != "" {
+			return true
+		}
+	}
+	return false
+}
+
+func taskMetadataValueHasVideo(value any) bool {
+	switch typed := value.(type) {
+	case string:
+		return strings.TrimSpace(typed) != ""
+	case []any:
+		return len(typed) > 0
+	case []string:
+		return len(typed) > 0
+	default:
+		return false
+	}
+}
+
 func validatePrompt(prompt string) *dto.TaskError {
 	if strings.TrimSpace(prompt) == "" {
 		return createTaskError(fmt.Errorf("prompt is required"), "invalid_request", http.StatusBadRequest, true)

@@ -843,6 +843,10 @@ func TestHasModelBillingConfigAcceptsFixedVideoPrice(t *testing.T) {
 }
 
 func newVideoSizeTaskContext(size, seconds string, duration int) (*gin.Context, *relaycommon.RelayInfo) {
+	return newVideoSizeTaskContextWithMetadata(size, seconds, duration, map[string]any{})
+}
+
+func newVideoSizeTaskContextWithMetadata(size, seconds string, duration int, metadata map[string]any) (*gin.Context, *relaycommon.RelayInfo) {
 	gin.SetMode(gin.TestMode)
 	ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
 	ctx.Set("group", "default")
@@ -850,7 +854,7 @@ func newVideoSizeTaskContext(size, seconds string, duration int) (*gin.Context, 
 		Size:     size,
 		Seconds:  seconds,
 		Duration: duration,
-		Metadata: map[string]any{},
+		Metadata: metadata,
 	})
 	info := &relaycommon.RelayInfo{
 		OriginModelName: "video-size-price",
@@ -940,4 +944,31 @@ func TestHasModelBillingConfigAcceptsSizePrice(t *testing.T) {
 	saveVideoSizePriceSettings(t, `{"video-size-only":{"mode":"per_second","default_price":0.01,"size_prices":{}}}`)
 
 	require.True(t, HasModelBillingConfig("video-size-only"))
+}
+
+func TestModelPriceHelperPerCallChargesReferenceVideoPrice(t *testing.T) {
+	saveVideoSizePriceSettings(t, `{"video-size-price":{"mode":"per_second","default_price":0.01,"size_prices":{"720p":0.341},"reference_prices":{"720p":0.5}}}`)
+
+	metadata := map[string]any{
+		"content": []any{
+			map[string]any{"type": "video_url", "video_url": map[string]any{"url": "https://example.com/ref.mp4"}},
+		},
+	}
+	ctx, info := newVideoSizeTaskContextWithMetadata("720p", "", 5, metadata)
+	priceData, err := ModelPriceHelperPerCall(ctx, info)
+
+	require.NoError(t, err)
+	require.True(t, priceData.UseVideoPriceSize)
+	require.InDelta(t, 2.5, priceData.ModelPrice, 1e-9)
+	require.Equal(t, 1250000, priceData.Quota)
+}
+
+func TestModelPriceHelperPerCallKeepsPlainPriceWithoutReference(t *testing.T) {
+	saveVideoSizePriceSettings(t, `{"video-size-price":{"mode":"per_second","default_price":0.01,"size_prices":{"720p":0.341},"reference_prices":{"720p":0.5}}}`)
+
+	ctx, info := newVideoSizeTaskContext("720p", "", 5)
+	priceData, err := ModelPriceHelperPerCall(ctx, info)
+
+	require.NoError(t, err)
+	require.InDelta(t, 1.705, priceData.ModelPrice, 1e-9)
 }

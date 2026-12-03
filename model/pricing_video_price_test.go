@@ -51,7 +51,7 @@ func TestPricingExposesVideoSizePriceConfig(t *testing.T) {
 		InvalidatePricingCache()
 	})
 
-	require.NoError(t, ratio_setting.UpdateVideoModelSizePriceByJSONString(`{"video-size-model":{"mode":"per_second","default_price":0.01,"size_prices":{"1280x720":0.005,"1920x1080":0.02}}}`))
+	require.NoError(t, ratio_setting.UpdateVideoModelSizePriceByJSONString(`{"video-size-model":{"mode":"per_second","default_price":0.01,"size_prices":{"1280x720":0.005,"1920x1080":0.02},"reference_prices":{"1280x720":0.004}}}`))
 	insertPricingEndpointChannel(t, 502, constant.ChannelTypeOpenAI, dto.ChannelOtherSettings{})
 	insertPricingEndpointAbility(t, 502, "video-size-model")
 	InitChannelCache()
@@ -73,6 +73,8 @@ func TestPricingExposesVideoSizePriceConfig(t *testing.T) {
 	require.NotNil(t, got.VideoSizePrices)
 	assert.InDelta(t, 0.005, got.VideoSizePrices["1280x720"], 1e-9)
 	assert.InDelta(t, 0.02, got.VideoSizePrices["1920x1080"], 1e-9)
+	require.NotNil(t, got.VideoReferencePrices)
+	assert.InDelta(t, 0.004, got.VideoReferencePrices["1280x720"], 1e-9)
 	assert.Zero(t, got.ModelPrice)
 }
 

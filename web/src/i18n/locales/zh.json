@@ -7857,7 +7857,12 @@
     "Fixed video request price": "视频按次固定价",
     "Video fixed price": "视频固定价",
     "per video request": "每次",
-    "Cost in {{currency}} per video request, without duration or resolution multipliers.": "每次视频请求 {{currency}} 价格，不应用时长与分辨率倍率。"
+    "Cost in {{currency}} per video request, without duration or resolution multipliers.": "每次视频请求 {{currency}} 价格，不应用时长与分辨率倍率。",
+    "With reference video": "有参考视频",
+    "No reference video": "无参考视频",
+    "Price without reference video": "无参考视频价格",
+    "Price with reference video": "有参考视频价格",
+    "Key each row by frame size (e.g. 1280x720) or resolution (e.g. 720p); the second price applies when the request carries a reference video.": "每行按帧尺寸(如 1280x720)或分辨率(如 720p)填写;第二个价格为请求携带参考视频时的价格。"
   },
   "Availability": "可用性",
   "Avg gen": "均生",

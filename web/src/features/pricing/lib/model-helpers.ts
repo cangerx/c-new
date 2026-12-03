@@ -143,6 +143,14 @@ export function getVideoSizePrice(
   return model.video_size_prices?.[size]
 }
 
+/** Price for one size when the request carries a reference video. */
+export function getVideoReferencePrice(
+  model: PricingModel,
+  size: string
+): number | undefined {
+  return model.video_reference_prices?.[size]
+}
+
 /** Resolve the fixed price that the backend actually uses for this request mode. */
 export function getFixedRequestPrice(model: PricingModel): number {
   const price = isVideoPricedModel(model)

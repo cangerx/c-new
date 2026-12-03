@@ -328,18 +328,20 @@ export function parseVideoSizePriceDraft(draft: string): Record<string, unknown>
   if (entry.default_price !== undefined && entry.default_price !== null) {
     result.default_price = parsePrice(entry.default_price)
   }
-  if (entry.size_prices !== undefined && entry.size_prices !== null) {
-    if (typeof entry.size_prices !== 'object' || Array.isArray(entry.size_prices)) {
+  for (const field of ['size_prices', 'reference_prices'] as const) {
+    const prices = entry[field]
+    if (prices === undefined || prices === null) continue
+    if (typeof prices !== 'object' || Array.isArray(prices)) {
       throw new Error(t('Video size prices must be a JSON object'))
     }
-    const sizePrices: Record<string, number> = {}
-    for (const [size, price] of Object.entries(entry.size_prices)) {
+    const parsed: Record<string, number> = {}
+    for (const [size, price] of Object.entries(prices)) {
       if (!String(size).trim()) {
         throw new Error(t('Video size keys must not be empty'))
       }
-      sizePrices[size] = parsePrice(price)
+      parsed[size] = parsePrice(price)
     }
-    result.size_prices = sizePrices
+    result[field] = parsed
   }
   return result
 }

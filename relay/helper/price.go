@@ -326,7 +326,8 @@ func resolveVideoSizeTaskPrice(c *gin.Context, info *relaycommon.RelayInfo) (flo
 	if raw, exists := request.Metadata["resolution"]; exists {
 		resolution, _ = raw.(string)
 	}
-	price, found := ratio_setting.ResolveVideoSizePrice(info.OriginModelName, request.Size, resolution)
+	hasVideoReference := relaycommon.TaskSubmitHasVideoReference(c, request)
+	price, found := ratio_setting.ResolveVideoSizePrice(info.OriginModelName, request.Size, resolution, hasVideoReference)
 	if !found {
 		return 0, false
 	}
