@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
@@ -139,4 +140,36 @@ func TestTaskDurationBounds(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestTaskSubmitReqPreservesUnknownMembers(t *testing.T) {
+	raw := `{"model":"minimax-h3-f-fast-480p","prompt":"p","seconds":"4","aspect_ratio":"16:9","camera_fixed":true,"callback_url":"https://cb.example.com","custom_params":{"nested":1},"resolution":"1080p"}`
+
+	var req TaskSubmitReq
+	require.NoError(t, common.Unmarshal([]byte(raw), &req))
+	require.Equal(t, "minimax-h3-f-fast-480p", req.Model)
+	require.Equal(t, "4", req.Seconds)
+	require.Equal(t, "1080p", req.Extra["resolution"])
+	require.Equal(t, "16:9", req.Extra["aspect_ratio"])
+	require.Equal(t, true, req.Extra["camera_fixed"])
+	require.Equal(t, "https://cb.example.com", req.Extra["callback_url"])
+	require.Equal(t, map[string]any{"nested": float64(1)}, req.Extra["custom_params"])
+
+	rebuilt, err := common.Marshal(req)
+	require.NoError(t, err)
+	var round map[string]any
+	require.NoError(t, common.Unmarshal(rebuilt, &round))
+	assert.Equal(t, "minimax-h3-f-fast-480p", round["model"])
+	assert.Equal(t, "4", round["seconds"])
+	assert.Equal(t, "16:9", round["aspect_ratio"])
+	assert.Equal(t, true, round["camera_fixed"])
+	assert.Equal(t, map[string]any{"nested": float64(1)}, round["custom_params"])
+	assert.NotContains(t, round, "Extra")
+
+	var plain TaskSubmitReq
+	require.NoError(t, common.Unmarshal([]byte(`{"model":"m","prompt":"p"}`), &plain))
+	require.Nil(t, plain.Extra)
+	rebuiltPlain, err := common.Marshal(plain)
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"model":"m","prompt":"p"}`, string(rebuiltPlain))
 }

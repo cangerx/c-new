@@ -1066,6 +1066,10 @@ type TaskSubmitReq struct {
 	Seconds        string         `json:"seconds,omitempty"`
 	InputReference string         `json:"input_reference,omitempty"`
 	Metadata       map[string]any `json:"metadata,omitempty"`
+
+	// Extra carries request members outside the typed fields verbatim, so a
+	// passthrough task relay forwards vendor-specific parameters untouched.
+	Extra map[string]any `json:"-"`
 }
 
 func (t *TaskSubmitReq) GetPrompt() string {
@@ -1110,6 +1114,7 @@ func (t *TaskSubmitReq) UnmarshalJSON(data []byte) error {
 			var metadataObj map[string]any
 			if err := common.Unmarshal([]byte(metadataStr), &metadataObj); err == nil {
 				t.Metadata = metadataObj
+				t.captureExtraMembers(data)
 				return nil
 			}
 		}
@@ -1120,7 +1125,64 @@ func (t *TaskSubmitReq) UnmarshalJSON(data []byte) error {
 		}
 	}
 
+	t.captureExtraMembers(data)
 	return nil
+}
+
+// taskSubmitReqKnownFields lists the typed members of TaskSubmitReq; every
+// other request member lands in Extra and is re-emitted on marshal.
+func taskSubmitReqKnownFields() map[string]struct{} {
+	return map[string]struct{}{
+		"prompt":          {},
+		"model":           {},
+		"mode":            {},
+		"image":           {},
+		"images":          {},
+		"size":            {},
+		"duration":        {},
+		"seconds":         {},
+		"input_reference": {},
+		"metadata":        {},
+	}
+}
+
+func (t *TaskSubmitReq) captureExtraMembers(data []byte) {
+	var raw map[string]any
+	if err := common.Unmarshal(data, &raw); err != nil {
+		return
+	}
+	known := taskSubmitReqKnownFields()
+	extra := make(map[string]any, len(raw))
+	for key, value := range raw {
+		if _, ok := known[key]; ok {
+			continue
+		}
+		extra[key] = value
+	}
+	if len(extra) > 0 {
+		t.Extra = extra
+	}
+}
+
+func (t TaskSubmitReq) MarshalJSON() ([]byte, error) {
+	type Alias TaskSubmitReq
+	data, err := common.Marshal((*Alias)(&t))
+	if err != nil {
+		return nil, err
+	}
+	if len(t.Extra) == 0 {
+		return data, nil
+	}
+	var ordered map[string]any
+	if err := common.Unmarshal(data, &ordered); err != nil {
+		return nil, err
+	}
+	for key, value := range t.Extra {
+		if _, exists := ordered[key]; !exists {
+			ordered[key] = value
+		}
+	}
+	return common.Marshal(ordered)
 }
 func (t *TaskSubmitReq) UnmarshalMetadata(v any) error {
 	metadata := t.Metadata
