@@ -720,6 +720,23 @@ export const ModelPricingEditorPanel = forwardRef<
           )}
         </FieldDescription>
         <div className='space-y-2'>
+          {videoSizes.length > 0 && (
+            <div className='flex items-center gap-2' aria-hidden='true'>
+              <span className='w-44 shrink-0 text-muted-foreground text-xs'>
+                {t('Size')}
+              </span>
+              <span className='min-w-0 flex-1 text-muted-foreground text-xs'>
+                {t('Price without reference video')}
+              </span>
+              <span className='min-w-0 flex-1 text-muted-foreground text-xs'>
+                {t('Price with reference video')}{' '}
+                <span className='text-muted-foreground/60'>
+                  ({t('Optional')})
+                </span>
+              </span>
+              <span className='size-9 shrink-0' />
+            </div>
+          )}
           {videoSizes.map((row, index) => (
             <div key={index} className='flex items-center gap-2'>
               <Input
@@ -728,31 +745,36 @@ export const ModelPricingEditorPanel = forwardRef<
                 onChange={(event) =>
                   updateVideoSizeRow(index, { size: event.target.value })
                 }
-                className='w-44'
+                className='w-44 shrink-0'
                 aria-label={t('Size')}
               />
-              <PricingAmountInput
-                value={row.price}
-                currency={currency}
-                grouped
-                placeholder='0.10'
-                onChange={(value) => updateVideoSizeRow(index, { price: value })}
-                aria-label={t('Price without reference video')}
-              />
-              <PricingAmountInput
-                value={row.refPrice ?? ''}
-                currency={currency}
-                grouped
-                placeholder='0.10'
-                onChange={(value) =>
-                  updateVideoSizeRow(index, { refPrice: value })
-                }
-                aria-label={t('Price with reference video')}
-              />
+              <div className='min-w-0 flex-1'>
+                <PricingAmountInput
+                  value={row.price}
+                  currency={currency}
+                  grouped
+                  placeholder='0.10'
+                  onChange={(value) => updateVideoSizeRow(index, { price: value })}
+                  aria-label={t('Price without reference video')}
+                />
+              </div>
+              <div className='min-w-0 flex-1'>
+                <PricingAmountInput
+                  value={row.refPrice ?? ''}
+                  currency={currency}
+                  grouped
+                  placeholder='0.10'
+                  onChange={(value) =>
+                    updateVideoSizeRow(index, { refPrice: value })
+                  }
+                  aria-label={t('Price with reference video')}
+                />
+              </div>
               <Button
                 type='button'
                 variant='ghost'
                 size='icon'
+                className='shrink-0'
                 onClick={() => removeVideoSizeRow(index)}
                 aria-label={t('Remove size price')}
               >

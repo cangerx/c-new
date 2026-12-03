@@ -321,32 +321,45 @@ export function buildPreviewRows(
   }
 
   if (mode === 'video-per-request' || mode === 'video-per-second') {
-    const rows: PreviewRow[] = []
-    if (mode === 'video-per-second' || (values.videoSizes?.length ?? 0) > 0) {
-      const perSecond = mode === 'video-per-second'
-      rows.push({
+    const perSecond = mode === 'video-per-second'
+    const unit = perSecond ? t('second') : t('video request')
+    const rows: PreviewRow[] = [
+      {
         key: 'videoMode',
         label: t('Video billing mode'),
         value: perSecond ? t('Per second') : t('Per request'),
-      })
-      rows.push({
-        key: 'videoSizeCount',
-        label: t('Size prices'),
-        value: String(values.videoSizes?.length ?? 0),
-      })
-      const defaultPrice = values.videoDefaultPrice || values.videoPrice
+      },
+    ]
+    if (values.videoDefaultPrice) {
       rows.push({
         key: 'videoDefaultPrice',
-        label: t('Default price'),
-        value: defaultPrice
-          ? `${formatPricingAmount(defaultPrice, currency)} / ${perSecond ? t('second') : t('video request')}`
+        label: t('Default video price'),
+        value: `${formatPricingAmount(values.videoDefaultPrice, currency)} / ${unit}`,
+      })
+    }
+    for (const row of values.videoSizes ?? []) {
+      const size = row.size.trim()
+      if (!size) continue
+      rows.push({
+        key: `size-${size}`,
+        label: size,
+        value: row.price
+          ? `${formatPricingAmount(row.price, currency)} / ${unit}`
           : t('Unset price'),
       })
-    } else {
+      if (row.refPrice) {
+        rows.push({
+          key: `size-ref-${size}`,
+          label: `${size} · ${t('With reference video')}`,
+          value: `${formatPricingAmount(row.refPrice, currency)} / ${unit}`,
+        })
+      }
+    }
+    if (values.videoPrice) {
       rows.push({
         key: 'videoPrice',
-        label: 'VideoModelPrice',
-        value: values.videoPrice || t('Empty'),
+        label: t('Fallback video price'),
+        value: `${formatPricingAmount(values.videoPrice, currency)} / ${unit}`,
       })
     }
     return rows
