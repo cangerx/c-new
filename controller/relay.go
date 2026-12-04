@@ -797,6 +797,20 @@ func executeTaskSubmissionWith(
 	task.PrivateData.SubscriptionId = relayInfo.SubscriptionId
 	task.PrivateData.TokenId = relayInfo.TokenId
 	task.PrivateData.NodeName = common.NodeName
+	videoBilling := relayInfo.PriceData.UseVideoPriceSize && relayInfo.PriceData.UseVideoPrice
+	videoUnitPrice := 0.0
+	videoRequest := relaycommon.TaskSubmitReq{}
+	if videoBilling && relayInfo.TaskRelayInfo != nil {
+		// 每秒单价 = 预扣总额 / 预扣时长（VideoSizeTaskPrice 保证时长 ≥ 1）。
+		billableSeconds := relayInfo.TaskRelayInfo.BillableSeconds
+		if billableSeconds <= 0 {
+			billableSeconds = 1
+		}
+		videoUnitPrice = relayInfo.PriceData.ModelPrice / float64(billableSeconds)
+		if request, err := relaycommon.GetTaskRequest(c); err == nil {
+			videoRequest = request
+		}
+	}
 	task.PrivateData.BillingContext = &model.TaskBillingContext{
 		ModelPrice:      relayInfo.PriceData.ModelPrice,
 		GroupRatio:      relayInfo.PriceData.GroupRatioInfo.GroupRatio,
@@ -805,6 +819,9 @@ func executeTaskSubmissionWith(
 		OriginModelName: relayInfo.OriginModelName,
 		PerCallBilling:  common.StringsContains(constant.TaskPricePatches, relayInfo.OriginModelName) || relayInfo.PriceData.UsePrice,
 		TieredSnapshot:  relayInfo.TieredBillingSnapshot,
+
+		VideoUnitPrice:        videoUnitPrice,
+		ReferenceVideoBilling: videoBilling && relaycommon.TaskSubmitHasVideoReference(c, videoRequest),
 	}
 	task.Quota = result.Quota
 	task.Data = result.TaskData

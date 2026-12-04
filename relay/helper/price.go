@@ -340,6 +340,9 @@ func resolveVideoSizeTaskPrice(c *gin.Context, info *relaycommon.RelayInfo) (flo
 	if seconds > relaycommon.MaxTaskDurationSeconds {
 		seconds = relaycommon.MaxTaskDurationSeconds
 	}
+	if info.TaskRelayInfo != nil {
+		info.TaskRelayInfo.BillableSeconds = seconds
+	}
 	return ratio_setting.VideoSizeTaskPrice(info.OriginModelName, price, seconds), true
 }
 

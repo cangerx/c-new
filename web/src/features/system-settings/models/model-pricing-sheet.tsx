@@ -731,7 +731,7 @@ export const ModelPricingEditorPanel = forwardRef<
               <span className='min-w-0 flex-1 text-muted-foreground text-xs'>
                 {t('Price with reference video')}{' '}
                 <span className='text-muted-foreground/60'>
-                  ({t('Optional')})
+                  ({t('bills generation + reference duration')})
                 </span>
               </span>
               <span className='size-9 shrink-0' />

@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"maps"
 	"math"
@@ -378,6 +379,78 @@ func RecalculateTaskQuota(ctx context.Context, task *model.Task, actualQuota int
 		Other:     other,
 		NodeName:  task.PrivateData.NodeName,
 	})
+}
+
+// videoTaskDurationsFromData 读取上游上报的生成时长与参考视频实际总时长。
+// 生成时长按 billing_seconds → generated_seconds → seconds → duration 顺序取
+// 第一个非零值；两个时长都钳制在 MaxTaskDurationSeconds 内。
+func videoTaskDurationsFromData(data json.RawMessage) (generated int, reference int) {
+	if len(data) == 0 {
+		return 0, 0
+	}
+	var fields struct {
+		BillingSeconds        int `json:"billing_seconds"`
+		GeneratedSeconds      int `json:"generated_seconds"`
+		Seconds               int `json:"seconds"`
+		Duration              int `json:"duration"`
+		ReferenceVideoSeconds int `json:"reference_video_seconds"`
+	}
+	if err := common.Unmarshal(data, &fields); err != nil {
+		return 0, 0
+	}
+	generated = fields.BillingSeconds
+	if generated == 0 {
+		generated = fields.GeneratedSeconds
+	}
+	if generated == 0 {
+		generated = fields.Seconds
+	}
+	if generated == 0 {
+		generated = fields.Duration
+	}
+	if generated < 0 {
+		generated = 0
+	}
+	if generated > relaycommon.MaxTaskDurationSeconds {
+		generated = relaycommon.MaxTaskDurationSeconds
+	}
+	if fields.ReferenceVideoSeconds < 0 {
+		return generated, 0
+	}
+	reference = fields.ReferenceVideoSeconds
+	if reference > relaycommon.MaxTaskDurationSeconds {
+		reference = relaycommon.MaxTaskDurationSeconds
+	}
+	return generated, reference
+}
+
+// SettleVideoReferenceTask 带参考视频的按秒视频任务完成时结算：
+// 计费时长 = 生成时长 + 全部参考视频的实际总时长，按提交快照里的每秒单价
+// 与分组倍率重算，差额多退少补。失败任务由调用方全额退款，不在此结算。
+func SettleVideoReferenceTask(ctx context.Context, task *model.Task) bool {
+	bc := task.PrivateData.BillingContext
+	if bc == nil || !bc.ReferenceVideoBilling || bc.VideoUnitPrice <= 0 {
+		return false
+	}
+	if task.Status != model.TaskStatusSuccess {
+		return false
+	}
+	generated, reference := videoTaskDurationsFromData(task.Data)
+	billable := generated + reference
+	if billable <= 0 {
+		logger.LogWarn(ctx, common.LogText("task %s reference-video settlement found no upstream duration, keeping the pre-consumed quota", task.TaskID))
+		return false
+	}
+	groupRatio := bc.GroupRatio
+	if groupRatio <= 0 {
+		groupRatio = 1
+	}
+	final, clamp := common.QuotaFromFloatChecked(bc.VideoUnitPrice * float64(billable) * common.QuotaPerUnit * groupRatio)
+	if clamp != nil {
+		logger.LogWarn(ctx, common.LogText("task %s reference-video settlement quota was clamped: %+v", task.TaskID, clamp))
+	}
+	RecalculateTaskQuota(ctx, task, final, common.NewMessage("Settled by generation and reference video duration"), clamp)
+	return true
 }
 
 // RecalculateTaskQuotaByTokens 根据实际 token 消耗重新计费（异步差额结算）。

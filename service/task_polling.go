@@ -790,6 +790,12 @@ func settleTaskBillingOnComplete(ctx context.Context, adaptor TaskPollingAdaptor
 		RecalculateTaskQuota(ctx, task, result.ActualQuotaAfterGroup, common.NewMessage("Settled by the task usage expression"), result.Clamp)
 		return true
 	}
+	// 带参考视频的按秒视频任务：计费时长 = 生成时长 + 参考视频实际总时长。
+	if bc := task.PrivateData.BillingContext; bc != nil && bc.ReferenceVideoBilling && bc.VideoUnitPrice > 0 {
+		if SettleVideoReferenceTask(ctx, task) {
+			return true
+		}
+	}
 	// 按次计费的成功任务保持预扣；失败任务由调用方全额退款。
 	if bc := task.PrivateData.BillingContext; bc != nil && bc.PerCallBilling {
 		logger.LogInfo(ctx, common.LogText("task %s is billed per request, skipping difference settlement", task.TaskID))

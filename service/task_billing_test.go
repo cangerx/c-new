@@ -1810,3 +1810,72 @@ func TestSettle_TokenRecalcFallsBackToCompletionTokens(t *testing.T) {
 		})
 	}
 }
+
+func TestSettleVideoReferenceTask(t *testing.T) {
+	truncate(t)
+	seedUser(t, 1, 500000)
+	seedChannel(t, 1)
+	seedToken(t, 1, 1, "sk-video-ref", 1000000)
+
+	newVideoTask := func(unitPrice float64, data string) *model.Task {
+		task := makeTask(1, 1, 150000, 1, "wallet", 0)
+		task.Status = model.TaskStatusSuccess
+		task.PrivateData.BillingContext = &model.TaskBillingContext{
+			ModelPrice:            unitPrice * 10,
+			GroupRatio:            1.0,
+			OriginModelName:       "video-ref-model",
+			VideoUnitPrice:        unitPrice,
+			ReferenceVideoBilling: true,
+		}
+		task.Data = json.RawMessage(data)
+		require.NoError(t, model.DB.Create(task).Error)
+		return task
+	}
+
+	t.Run("settles generation plus reference video duration", func(t *testing.T) {
+		require.NoError(t, model.DB.Model(&model.User{}).Where("id = ?", 1).Update("quota", 500000).Error)
+		task := newVideoTask(0.03, `{"billing_seconds":10,"reference_video_seconds":5}`)
+		require.True(t, SettleVideoReferenceTask(context.Background(), task))
+		// 0.03 × 15s 的浮点截断容忍 ±1 quota
+		require.InDelta(t, 225000, task.Quota, 1)
+		var user model.User
+		require.NoError(t, model.DB.First(&user, 1).Error)
+		// 测试里没有预扣步骤：结算只收差额（final 224999 - 预扣 150000 = 74999）
+		require.InDelta(t, 425001, user.Quota, 1)
+	})
+
+	t.Run("missing reference price falls back to generation only", func(t *testing.T) {
+		require.NoError(t, model.DB.Model(&model.User{}).Where("id = ?", 1).Update("quota", 500000).Error)
+		task := newVideoTask(0.03, `{"billing_seconds":10}`)
+		require.True(t, SettleVideoReferenceTask(context.Background(), task))
+		require.Equal(t, 150000, task.Quota)
+	})
+
+	t.Run("failed tasks are left to the caller refund", func(t *testing.T) {
+		task := newVideoTask(0.03, `{"billing_seconds":10,"reference_video_seconds":5}`)
+		task.Status = model.TaskStatusFailure
+		require.NoError(t, model.DB.Model(task).Update("status", model.TaskStatusFailure).Error)
+		require.False(t, SettleVideoReferenceTask(context.Background(), task))
+		require.Equal(t, 150000, task.Quota)
+	})
+
+	t.Run("no upstream duration keeps the pre-consumed quota", func(t *testing.T) {
+		task := newVideoTask(0.03, `{"status":"completed"}`)
+		require.False(t, SettleVideoReferenceTask(context.Background(), task))
+		require.Equal(t, 150000, task.Quota)
+	})
+
+	t.Run("duration fields saturate at the validation ceiling", func(t *testing.T) {
+		task := newVideoTask(0.03, `{"billing_seconds":999999,"reference_video_seconds":999999}`)
+		require.True(t, SettleVideoReferenceTask(context.Background(), task))
+		// 7200 秒 × $0.03 = $216 ≈ 108000000 quota（未到 int32 上限）
+		require.InDelta(t, 108000000, task.Quota, 1)
+	})
+
+	t.Run("config disabled leaves everything untouched", func(t *testing.T) {
+		task := newVideoTask(0, `{"billing_seconds":10,"reference_video_seconds":5}`)
+		task.PrivateData.BillingContext.ReferenceVideoBilling = false
+		require.False(t, SettleVideoReferenceTask(context.Background(), task))
+		require.Equal(t, 150000, task.Quota)
+	})
+}

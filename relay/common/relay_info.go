@@ -1045,6 +1045,10 @@ type TaskRelayInfo struct {
 
 	ConsumeQuota bool
 
+	// BillableSeconds 是按秒计费视频任务提交时的预扣时长（VideoSizeTaskPrice
+	// 使用的同一个值），供提交侧计费快照折算每秒单价。
+	BillableSeconds int
+
 	// OriginTasks are plugin-declared public-task dependencies resolved by the
 	// host. Driver hooks receive these as ctx.originTasks; presenters do not.
 	OriginTasks []OriginTaskRef

@@ -195,6 +195,11 @@ type TaskBillingContext struct {
 	OriginModelName string                       `json:"origin_model_name,omitempty"` // 模型名称，必须为OriginModelName
 	PerCallBilling  bool                         `json:"per_call_billing,omitempty"`  // 按次计费：跳过轮询阶段的差额结算
 	TieredSnapshot  *billingexpr.BillingSnapshot `json:"tiered_snapshot,omitempty"`
+
+	// 参考视频按秒计费：提交时按生成时长预扣，完成时按
+	// 生成时长 + 参考视频实际总时长 与 VideoUnitPrice 差额结算。
+	VideoUnitPrice        float64 `json:"video_unit_price,omitempty"`        // 每秒单价（美元，不含分组倍率）
+	ReferenceVideoBilling bool    `json:"reference_video_billing,omitempty"` // 请求携带参考视频，时长需合并结算
 }
 
 // ResultRetrievable reports whether retrieval surfaces (native query routes,
