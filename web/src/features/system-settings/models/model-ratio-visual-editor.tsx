@@ -432,7 +432,10 @@ const ModelRatioVisualEditorComponent = forwardRef<
       let editBillingMode: PricingMode = 'per-token'
       if (editableModel.billingMode === 'tiered_expr') {
         editBillingMode = 'tiered_expr'
-      } else if (editableModel.billingMode === 'video-per-request') {
+      } else if (
+        editableModel.billingMode === 'video-per-request' ||
+        editableModel.billingMode === 'video-per-second'
+      ) {
         editBillingMode = 'video-per-request'
       } else if (editableModel.price && editableModel.price !== '') {
         editBillingMode = 'per-request'
@@ -441,6 +444,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
         name: editableModel.name,
         price: editableModel.price,
         videoPrice: editableModel.videoPrice,
+        videoSizePrice: editableModel.videoSizePrice,
         ratio: editableModel.ratio,
         cacheRatio: editableModel.cacheRatio,
         createCacheRatio: editableModel.createCacheRatio,
