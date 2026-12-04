@@ -120,6 +120,9 @@ func ResolveVideoSizePrice(name, size, resolution string, hasVideoReference bool
 		if price, ok := lookupVideoSizePrice(config.ReferencePrices, resolution); ok {
 			return price, true
 		}
+		if price, ok := lookupVideoSizePriceByModel(config.ReferencePrices, name); ok {
+			return price, true
+		}
 	}
 	if price, ok := lookupVideoSizePrice(config.SizePrices, size); ok {
 		return price, true
@@ -127,10 +130,37 @@ func ResolveVideoSizePrice(name, size, resolution string, hasVideoReference bool
 	if price, ok := lookupVideoSizePrice(config.SizePrices, resolution); ok {
 		return price, true
 	}
+	if price, ok := lookupVideoSizePriceByModel(config.SizePrices, name); ok {
+		return price, true
+	}
 	if config.DefaultPrice > 0 {
 		return config.DefaultPrice, true
 	}
 	return 0, false
+}
+
+// lookupVideoSizePriceByModel matches size keys embedded in the model name
+// (e.g. "480p" in minimax-h3-f-fast-480p), longest key wins.
+func lookupVideoSizePriceByModel(prices map[string]float64, name string) (float64, bool) {
+	if len(prices) == 0 || name == "" {
+		return 0, false
+	}
+	model := strings.ToLower(name)
+	bestKey := ""
+	bestPrice := 0.0
+	for size, price := range prices {
+		key := strings.ToLower(strings.TrimSpace(size))
+		if key == "" || price <= 0 || len(key) <= len(bestKey) {
+			continue
+		}
+		if strings.Contains(model, key) {
+			bestKey, bestPrice = key, price
+		}
+	}
+	if bestKey == "" {
+		return 0, false
+	}
+	return bestPrice, true
 }
 
 func lookupVideoSizePrice(prices map[string]float64, key string) (float64, bool) {

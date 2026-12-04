@@ -67,6 +67,26 @@ func TestVideoSizeTaskPricePerSecond(t *testing.T) {
 	assert.InDelta(t, 0.2, VideoSizeTaskPrice("video-per-second", 0.2, 120), 1e-9)
 }
 
+func TestResolveVideoSizePriceMatchesModelNameSuffix(t *testing.T) {
+	resetVideoModelSizePrice(t, `{"minimax-h3-f-fast-480p":{"mode":"per_second","default_price":0.01,"size_prices":{"480p":0.01},"reference_prices":{"480p":0.02}}}`)
+	t.Cleanup(func() { resetVideoModelSizePrice(t, "") })
+
+	// The client sends no size field; the resolution rides on the model name.
+	price, found := ResolveVideoSizePrice("minimax-h3-f-fast-480p", "", "", false)
+	require.True(t, found)
+	assert.InDelta(t, 0.01, price, 1e-9)
+
+	price, found = ResolveVideoSizePrice("minimax-h3-f-fast-480p", "", "", true)
+	require.True(t, found)
+	assert.InDelta(t, 0.02, price, 1e-9)
+
+	// A longer key wins over a shorter overlapping one.
+	resetVideoModelSizePrice(t, `{"m-480p-raw":{"mode":"per_second","default_price":0.01,"size_prices":{"8k":0.5,"480p":0.1,"480p-raw":0.2}}}`)
+	price, found = ResolveVideoSizePrice("m-480p-raw", "", "", false)
+	require.True(t, found)
+	assert.InDelta(t, 0.2, price, 1e-9)
+}
+
 func TestResolveVideoSizePriceReferenceTable(t *testing.T) {
 	resetVideoModelSizePrice(t, `{"video-ref":{"mode":"per_second","default_price":0.01,"size_prices":{"720p":0.341},"reference_prices":{"720p":0.5}}}`)
 	t.Cleanup(func() { resetVideoModelSizePrice(t, "") })

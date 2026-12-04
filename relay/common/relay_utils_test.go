@@ -166,10 +166,74 @@ func TestTaskSubmitReqPreservesUnknownMembers(t *testing.T) {
 	assert.Equal(t, map[string]any{"nested": float64(1)}, round["custom_params"])
 	assert.NotContains(t, round, "Extra")
 
+	t.Run("seconds accepts number and string", func(t *testing.T) {
+		var numeric TaskSubmitReq
+		require.NoError(t, common.Unmarshal([]byte(`{"model":"m","seconds":4}`), &numeric))
+		assert.Equal(t, "4", numeric.Seconds)
+		var str TaskSubmitReq
+		require.NoError(t, common.Unmarshal([]byte(`{"model":"m","seconds":"6"}`), &str))
+		assert.Equal(t, "6", str.Seconds)
+	})
+
 	var plain TaskSubmitReq
 	require.NoError(t, common.Unmarshal([]byte(`{"model":"m","prompt":"p"}`), &plain))
 	require.Nil(t, plain.Extra)
 	rebuiltPlain, err := common.Marshal(plain)
 	require.NoError(t, err)
 	assert.JSONEq(t, `{"model":"m","prompt":"p"}`, string(rebuiltPlain))
+}
+
+func TestTaskSubmitHasVideoReference(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	newCtx := func() *gin.Context {
+		ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+		return ctx
+	}
+
+	tests := []struct {
+		name string
+		req  TaskSubmitReq
+		want bool
+	}{
+		{
+			name: "camelCase referenceVideos array",
+			req: TaskSubmitReq{Extra: map[string]any{
+				"referenceVideos": []any{"https://oss.example.com/ref.mp4"},
+			}},
+			want: true,
+		},
+		{
+			name: "snake_case metadata reference_videos",
+			req: TaskSubmitReq{Metadata: map[string]any{
+				"reference_videos": []any{"https://oss.example.com/ref.mp4"},
+			}},
+			want: true,
+		},
+		{
+			name: "metadata content video_url item",
+			req: TaskSubmitReq{Metadata: map[string]any{
+				"content": []any{map[string]any{"type": "video_url", "video_url": map[string]any{"url": "https://x/ref.mp4"}}},
+			}},
+			want: true,
+		},
+		{
+			name: "image references only do not count",
+			req: TaskSubmitReq{Extra: map[string]any{
+				"referenceImages": []any{"https://oss.example.com/ref.png"},
+			}},
+			want: false,
+		},
+		{
+			name: "plain prompt request",
+			req:  TaskSubmitReq{Prompt: "p"},
+			want: false,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := newCtx()
+			ctx.Request = httptest.NewRequest("POST", "/v1/videos", nil)
+			assert.Equal(t, tt.want, TaskSubmitHasVideoReference(ctx, tt.req))
+		})
+	}
 }

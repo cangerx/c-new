@@ -133,26 +133,31 @@ func GetTaskRequest(c *gin.Context) (TaskSubmitReq, error) {
 	return req, nil
 }
 
-// videoReferenceFieldNames lists the multipart form fields that carry a
-// reference video, mirroring the field names the task plugins read.
+// videoReferenceFieldNames lists the request members that carry a reference
+// video, matching after lowercasing and underscore removal so camelCase
+// (referenceVideos) and snake_case (reference_videos) variants both hit.
 var videoReferenceFieldNames = map[string]struct{}{
-	"video":            {},
-	"videos":           {},
-	"video_url":        {},
-	"video_urls":       {},
-	"reference_video":  {},
-	"reference_videos": {},
-	"input_video":      {},
+	"video":           {},
+	"videos":          {},
+	"videourl":        {},
+	"videourls":       {},
+	"referencevideo":  {},
+	"referencevideos": {},
+	"inputvideo":      {},
+}
+
+func normalizeVideoReferenceKey(key string) string {
+	return strings.ReplaceAll(strings.ToLower(strings.TrimSpace(key)), "_", "")
 }
 
 // TaskSubmitHasVideoReference reports whether the task request carries a
 // reference video, for host-side price-variant selection. It mirrors the
 // detection the task plugins use: video_url items inside metadata.content
-// (Doubao/Seedance style), known reference-video members, and video files on
-// the multipart form. Unrecognized shapes count as "without" and keep the
-// plain price.
+// (Doubao/Seedance style), known reference-video members on the typed fields
+// and the passthrough extras, and video files on the multipart form.
+// Unrecognized shapes count as "without" and keep the plain price.
 func TaskSubmitHasVideoReference(c *gin.Context, req TaskSubmitReq) bool {
-	if taskMetadataHasVideoReference(req.Metadata) {
+	if taskMapsHaveVideoReference(req.Metadata, req.Extra) {
 		return true
 	}
 	if c == nil || c.Request == nil {
@@ -165,8 +170,7 @@ func TaskSubmitHasVideoReference(c *gin.Context, req TaskSubmitReq) bool {
 				if len(headers) == 0 {
 					continue
 				}
-				normalized := strings.ToLower(strings.TrimSpace(field))
-				if _, ok := videoReferenceFieldNames[normalized]; ok {
+				if _, ok := videoReferenceFieldNames[normalizeVideoReferenceKey(field)]; ok {
 					return true
 				}
 				for _, header := range headers {
@@ -180,25 +184,30 @@ func TaskSubmitHasVideoReference(c *gin.Context, req TaskSubmitReq) bool {
 	return false
 }
 
-func taskMetadataHasVideoReference(metadata map[string]any) bool {
-	if len(metadata) == 0 {
-		return false
-	}
-	for _, key := range []string{"video", "videos", "video_url", "video_urls", "reference_video", "reference_videos", "input_video"} {
-		if taskMetadataValueHasVideo(metadata[key]) {
-			return true
+func taskMapsHaveVideoReference(maps ...map[string]any) bool {
+	for _, member := range maps {
+		if len(member) == 0 {
+			continue
+		}
+		for key, value := range member {
+			normalized := normalizeVideoReferenceKey(key)
+			if normalized == "content" {
+				// Doubao/Seedance style: content items carry a video_url member
+				// or the literal type "video_url".
+				if items, ok := value.([]any); ok && contentHasVideoReference(items) {
+					return true
+				}
+				continue
+			}
+			if _, ok := videoReferenceFieldNames[normalized]; ok && videoReferenceValueHasVideo(value) {
+				return true
+			}
 		}
 	}
-	content, ok := metadata["content"]
-	if !ok {
-		return false
-	}
-	items, ok := content.([]any)
-	if !ok {
-		return false
-	}
-	// Doubao/Seedance style: content items carry a video_url member or the
-	// literal type "video_url".
+	return false
+}
+
+func contentHasVideoReference(items []any) bool {
 	for _, item := range items {
 		object, ok := item.(map[string]any)
 		if !ok {
@@ -214,7 +223,7 @@ func taskMetadataHasVideoReference(metadata map[string]any) bool {
 	return false
 }
 
-func taskMetadataValueHasVideo(value any) bool {
+func videoReferenceValueHasVideo(value any) bool {
 	switch typed := value.(type) {
 	case string:
 		return strings.TrimSpace(typed) != ""
@@ -222,6 +231,9 @@ func taskMetadataValueHasVideo(value any) bool {
 		return len(typed) > 0
 	case []string:
 		return len(typed) > 0
+	case map[string]any:
+		url, ok := typed["url"]
+		return ok && url != nil && url != ""
 	default:
 		return false
 	}
