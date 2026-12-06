@@ -197,7 +197,8 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
     placeholderData: (previousData, previousQuery) => {
       if (
         previousQuery?.queryKey[1] === logCategory &&
-        previousQuery.queryKey[2] === viewAccess
+        previousQuery.queryKey[2] === drawingSource &&
+        previousQuery.queryKey[3] === viewAccess
       ) {
         return previousData
       }

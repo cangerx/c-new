@@ -294,8 +294,11 @@ export async function fetchLogsByCategory(
         ? await getAllLogs(query)
         : await getUserLogs(query)
       return {
-        items: rows.data?.items || [],
-        total: rows.data?.total || 0,
+        success: true,
+        data: {
+          items: rows.data?.items || [],
+          total: rows.data?.total || 0,
+        },
       } as unknown as GetLogsResponse
     }
     return isAdmin
