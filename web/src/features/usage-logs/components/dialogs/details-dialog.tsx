@@ -533,6 +533,14 @@ interface DetailsDialogProps {
   onOpenChange: (open: boolean) => void
 }
 
+function prettyJSON(raw: string): string {
+  try {
+    return JSON.stringify(JSON.parse(raw), null, 2)
+  } catch {
+    return raw
+  }
+}
+
 export function DetailsDialog(props: DetailsDialogProps) {
   const { t } = useTranslation()
   const { copiedText, copyToClipboard } = useCopyToClipboard({ notify: false })
@@ -1418,6 +1426,63 @@ export function DetailsDialog(props: DetailsDialogProps) {
             })}
           </DetailSection>
         )}
+
+        {/* Image generation: request params + generated media */}
+        {isConsume && other?.image && (other?.request_snapshot || other?.image_result_urls?.length) ? (
+          <>
+            {other?.request_snapshot ? (
+              <div className='space-y-1.5'>
+                <Label className='text-xs font-semibold'>
+                  {t('Request Content')}
+                </Label>
+                <div className='bg-muted/30 relative min-w-0 overflow-hidden rounded-md border p-2.5'>
+                  <Button
+                    variant='ghost'
+                    size='sm'
+                    className='absolute top-1.5 right-1.5 h-5 w-5 p-0'
+                    onClick={() => copyToClipboard(other.request_snapshot ?? '')}
+                    title={t('Copy to clipboard')}
+                    aria-label={t('Copy to clipboard')}
+                  >
+                    {copiedText === other.request_snapshot ? (
+                      <Check className='size-3 text-green-600' />
+                    ) : (
+                      <Copy className='size-3' />
+                    )}
+                  </Button>
+                  <pre className='max-h-48 min-w-0 overflow-auto pr-6 text-xs leading-relaxed break-all whitespace-pre-wrap'>
+                    {prettyJSON(other.request_snapshot)}
+                  </pre>
+                </div>
+              </div>
+            ) : null}
+            {other?.image_result_urls?.length ? (
+              <div className='space-y-1.5'>
+                <Label className='text-xs font-semibold'>
+                  {t('Generated Images')}
+                </Label>
+                <div className='grid grid-cols-2 gap-2 sm:grid-cols-3'>
+                  {other.image_result_urls.map((url) => (
+                    <a
+                      key={url}
+                      href={url}
+                      target='_blank'
+                      rel='noreferrer'
+                      className='bg-muted/30 block overflow-hidden rounded-md border'
+                    >
+                      <img
+                        src={url}
+                        alt={t('Generated Images')}
+                        className='h-32 w-full object-cover'
+                        loading='lazy'
+                      />
+                    </a>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+          </>
+        ) : null}
 
         {/* Content */}
         {details && (

@@ -18,8 +18,9 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
+import { Button } from '@/components/ui/button'
 import type { ColumnDef } from '@tanstack/react-table'
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -46,6 +47,7 @@ import { shouldShowBillingSource } from '../lib/billing-source'
 import { useColumnsByCategory } from '../lib/columns'
 import { parseLogOther } from '../lib/format'
 import { fetchLogsByCategory } from '../lib/utils'
+import { useImageGenerationColumns } from './columns/image-generation-columns'
 import type { LogCategory } from '../types'
 import { CommonLogsFilterBar } from './common-logs-filter-bar'
 import { TaskLogsFilterBar } from './task-logs-filter-bar'
@@ -160,10 +162,14 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
     ],
   })
 
+  const [drawingSource, setDrawingSource] = useState<'mj' | 'image'>('mj')
+  const isDrawingImageSource = logCategory === 'drawing' && drawingSource === 'image'
+
   const { data, isLoading, isFetching } = useQuery({
     queryKey: [
       'logs',
       logCategory,
+      drawingSource,
       viewAccess,
       pagination.pageIndex + 1,
       pagination.pageSize,
@@ -179,6 +185,7 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
         pageSize: pagination.pageSize,
         searchParams,
         columnFilters,
+        drawingSource,
       })
 
       if (!result?.success) {
@@ -199,12 +206,14 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
   })
 
   const logs = data?.items || []
-  const columns = useColumnsByCategory(
+  const drawingColumns = useColumnsByCategory(
     logCategory,
     isAdmin,
     isRoot,
     showBillingSource
   )
+  const imageColumns = useImageGenerationColumns(isAdmin, isRoot)
+  const columns = isDrawingImageSource ? imageColumns : drawingColumns
   const isLoadingData = isLoading || (isFetching && !data)
 
   const { table } = useDataTable({
@@ -254,7 +263,29 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
         isCommon ? (
           <CommonLogsFilterBar table={table} />
         ) : (
-          <TaskLogsFilterBar table={table} logCategory={logCategory} />
+          <div className='flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between'>
+            {logCategory === 'drawing' ? (
+              <div className='flex items-center gap-1 rounded-md border p-0.5'>
+                <Button
+                  type='button'
+                  variant={drawingSource === 'mj' ? 'secondary' : 'ghost'}
+                  size='sm'
+                  onClick={() => setDrawingSource('mj')}
+                >
+                  {t('MJ Tasks')}
+                </Button>
+                <Button
+                  type='button'
+                  variant={drawingSource === 'image' ? 'secondary' : 'ghost'}
+                  size='sm'
+                  onClick={() => setDrawingSource('image')}
+                >
+                  {t('Image Generation')}
+                </Button>
+              </div>
+            ) : null}
+            <TaskLogsFilterBar table={table} logCategory={logCategory} />
+          </div>
         )
       }
       renderRow={(row) => {

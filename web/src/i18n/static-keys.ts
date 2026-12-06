@@ -640,4 +640,9 @@ export const STATIC_I18N_KEYS = [
   'bills generation + reference duration',
   'Settled by generation and reference video duration',
   'Price per second, multiplied by the requested duration. Requests with a reference video bill the generated duration plus the reference video duration.',
+
+  'MJ Tasks',
+  'Image Generation',
+  'Generated Images',
+  'View details',
 ] as const

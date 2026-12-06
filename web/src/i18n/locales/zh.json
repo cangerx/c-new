@@ -3314,7 +3314,7 @@
     "Image cache input price": "图片缓存输入价格",
     "Image count": "图片数量",
     "Image count {{count}}": "生成数量 {{count}}",
-    "Image Generation": "图片生成",
+    "Image Generation": "图像生成",
     "Image In": "图像输入",
     "Image input": "图片输入",
     "Image input price": "图像输入价格",
@@ -7865,7 +7865,9 @@
     "Key each row by frame size (e.g. 1280x720) or resolution (e.g. 720p); the second price applies when the request carries a reference video.": "每行按帧尺寸(如 1280x720)或分辨率(如 720p)填写;第二个价格为请求携带参考视频时的价格。",
     "Price per second, multiplied by the requested duration. Requests with a reference video bill the generated duration plus the reference video duration.": "每秒价格，乘以请求时长。携带参考视频的请求按 生成时长 + 参考视频时长 计费。",
     "bills generation + reference duration": "按生成+参考时长计费",
-    "Settled by generation and reference video duration": "按生成时长与参考视频时长结算"
+    "Settled by generation and reference video duration": "按生成时长与参考视频时长结算",
+    "MJ Tasks": "MJ 任务",
+    "Generated Images": "生成图片"
   },
   "Availability": "可用性",
   "Avg gen": "均生",

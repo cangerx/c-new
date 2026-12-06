@@ -104,6 +104,15 @@ func GenerateTextOtherInfo(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, m
 	cacheTokens int, cacheRatio float64, modelPrice float64, userGroupRatio float64) *model.LogOther {
 	MarkRequestPolicySuccess(ctx, relayInfo.StreamStatus)
 	other := model.NewLogOther()
+	// 图像生成的请求快照与结果图片地址：relay 层已脱敏并限长。
+	if snapshot, ok := common.GetContextKeyType[string](ctx, constant.ContextKeyImageRequestSnapshot); ok && snapshot != "" {
+		other.SetPublic("request_snapshot", snapshot)
+		// 供绘图页的 image_only 过滤识别（不同计费路径可能已设置，此处兜底）。
+		other.SetPublic("image", true)
+	}
+	if urls, ok := common.GetContextKeyType[[]string](ctx, constant.ContextKeyImageResultURLs); ok && len(urls) > 0 {
+		other.SetPublic("image_result_urls", urls)
+	}
 	other.SetPublic("model_ratio", modelRatio)
 	other.SetPublic("group_ratio", groupRatio)
 	other.SetPublic("completion_ratio", completionRatio)

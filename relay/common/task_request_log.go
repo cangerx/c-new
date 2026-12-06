@@ -1,11 +1,10 @@
-package relay
+package common
 
 import (
 	"fmt"
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
-	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/gin-gonic/gin"
 )
 
@@ -18,12 +17,22 @@ const (
 	maxTaskRequestValueRunes  = 2 * 1024
 )
 
-// BuildTaskRequestLogInput returns a bounded, redacted JSON snapshot of the
-// parsed task request. The snapshot is user-visible and must never include
-// credentials or large embedded image payloads.
-func BuildTaskRequestLogInput(c *gin.Context) string {
+// BuildRequestLogSnapshot returns a bounded, redacted JSON snapshot of the
+// JSON request body. The snapshot is user-visible and must never include
+// credentials or large embedded payloads.
+func BuildRequestLogSnapshot(c *gin.Context) string {
 	if snapshot := buildRawTaskRequestSnapshot(c); snapshot != nil {
 		return encodeTaskRequestLogSnapshot(snapshot)
+	}
+	return ""
+}
+
+// BuildTaskRequestLogInput returns the request snapshot for a task submit:
+// the generic JSON body snapshot, or the parsed task-request fallback when
+// the body was multipart and no raw JSON snapshot is available.
+func BuildTaskRequestLogInput(c *gin.Context) string {
+	if snapshot := BuildRequestLogSnapshot(c); snapshot != "" {
+		return snapshot
 	}
 
 	request, exists := c.Get("task_request")
@@ -32,7 +41,7 @@ func BuildTaskRequestLogInput(c *gin.Context) string {
 	}
 
 	var snapshot any
-	if taskRequest, ok := request.(relaycommon.TaskSubmitReq); ok {
+	if taskRequest, ok := request.(TaskSubmitReq); ok {
 		snapshot = buildVideoTaskRequestSnapshot(taskRequest)
 	} else {
 		raw, err := common.Marshal(request)
@@ -102,7 +111,7 @@ func encodeTaskRequestLogSnapshot(snapshot any) string {
 	return string(fallback)
 }
 
-func buildVideoTaskRequestSnapshot(request relaycommon.TaskSubmitReq) map[string]any {
+func buildVideoTaskRequestSnapshot(request TaskSubmitReq) map[string]any {
 	snapshot := make(map[string]any)
 	addTaskRequestLogString(snapshot, "prompt", request.Prompt)
 	addTaskRequestLogString(snapshot, "model", request.Model)

@@ -481,6 +481,7 @@ func RecordTaskBillingLog(params RecordTaskBillingLogParams) {
 // Username and Channel are administrator filters.
 type LogFilter struct {
 	Type              int
+	ImageOnly         bool
 	StartTimestamp    int64
 	EndTimestamp      int64
 	ModelName         string
@@ -523,6 +524,10 @@ func (f LogFilter) apply(tx *gorm.DB) (*gorm.DB, error) {
 	}
 	if f.Group != "" {
 		tx = tx.Where("logs."+logGroupCol+" = ?", f.Group)
+	}
+	if f.ImageOnly {
+		// 绘图页的图像生成行：type=2 且 other 标记了 image（LIKE 三库通用）。
+		tx = tx.Where("logs.type = ? AND logs.other LIKE ?", LogTypeConsume, `%"image":true%`)
 	}
 	return tx, nil
 }

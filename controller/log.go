@@ -21,6 +21,7 @@ func logFilterFromQuery(c *gin.Context, admin bool) model.LogFilter {
 	endTimestamp, _ := strconv.ParseInt(c.Query("end_timestamp"), 10, 64)
 	filter := model.LogFilter{
 		Type:              logType,
+		ImageOnly:         c.Query("image_only") == "true",
 		StartTimestamp:    startTimestamp,
 		EndTimestamp:      endTimestamp,
 		ModelName:         c.Query("model_name"),

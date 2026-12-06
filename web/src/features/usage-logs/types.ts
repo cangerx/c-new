@@ -317,6 +317,8 @@ export interface LogOtherData {
   image?: boolean
   image_ratio?: number
   image_output?: number
+  request_snapshot?: string
+  image_result_urls?: string[]
   web_search?: boolean
   web_search_call_count?: number
   web_search_price?: number
@@ -518,6 +520,7 @@ export interface GetLogsParams {
   p?: number
   page_size?: number
   type?: number
+  image_only?: string
   username?: string
   token_name?: string
   model_name?: string
@@ -599,6 +602,8 @@ export interface FetchLogsConfig {
   pageSize: number
   searchParams: Record<string, unknown>
   columnFilters: Array<{ id: string; value: unknown }>
+  /** Drawing section data source: MJ tasks (default) or image generations. */
+  drawingSource?: 'mj' | 'image'
 }
 
 // ============================================================================

@@ -1,4 +1,4 @@
-package relay
+package common
 
 import (
 	"net/http/httptest"
@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
-	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 )
@@ -14,7 +13,7 @@ import (
 func TestBuildTaskRequestLogInputCapturesVideoRequest(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	c, _ := gin.CreateTestContext(nil)
-	c.Set("task_request", relaycommon.TaskSubmitReq{
+	c.Set("task_request", TaskSubmitReq{
 		Prompt:   "a city at night",
 		Model:    "video-model",
 		Size:     "1280x720",
@@ -48,7 +47,7 @@ func TestBuildTaskRequestLogInputCapturesVideoRequest(t *testing.T) {
 func TestBuildTaskRequestLogInputIsBounded(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	c, _ := gin.CreateTestContext(nil)
-	c.Set("task_request", relaycommon.TaskSubmitReq{
+	c.Set("task_request", TaskSubmitReq{
 		Prompt: strings.Repeat("x", maxTaskRequestLogBytes*2),
 		Metadata: map[string]interface{}{
 			"large": strings.Repeat("y", maxTaskRequestLogBytes*2),
@@ -78,7 +77,7 @@ func TestBuildTaskRequestLogInputPreservesUnknownRawJSONFields(t *testing.T) {
 		"custom_parameter":{"camera_motion":"dolly-in","access_token":"must-not-be-logged"}
 	}`))
 	c.Request.Header.Set("Content-Type", "application/json")
-	c.Set("task_request", relaycommon.TaskSubmitReq{
+	c.Set("task_request", TaskSubmitReq{
 		Model:  "video-model",
 		Prompt: "city at night",
 	})

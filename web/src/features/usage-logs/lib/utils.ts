@@ -276,6 +276,28 @@ export async function fetchLogsByCategory(
   }
 
   if (logCategory === 'drawing') {
+    if (config.drawingSource === 'image') {
+      // 图像生成行来自消费日志：type=2 且 other 标记 image。
+      const params = buildApiParams({
+        page,
+        pageSize,
+        searchParams,
+        columnFilters,
+        isAdmin,
+      })
+      const query = {
+        ...(params as GetLogsParams),
+        type: 2,
+        image_only: 'true',
+      }
+      const rows = isAdmin
+        ? await getAllLogs(query)
+        : await getUserLogs(query)
+      return {
+        items: rows.data?.items || [],
+        total: rows.data?.total || 0,
+      } as unknown as GetLogsResponse
+    }
     return isAdmin
       ? await getAllMidjourneyLogs(paramsWithFilter as GetMidjourneyLogsParams)
       : await getUserMidjourneyLogs(paramsWithFilter as GetMidjourneyLogsParams)

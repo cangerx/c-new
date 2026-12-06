@@ -91,4 +91,11 @@ const (
 	ContextKeyTokenAuditParams ContextKey = "token_audit_params"
 	// ContextKeyTokenAuditSucceeded disambiguates token responses that exceed the audit buffer.
 	ContextKeyTokenAuditSucceeded ContextKey = "token_audit_succeeded"
+
+	// ContextKeyImageRequestSnapshot holds the bounded, redacted request
+	// snapshot of an OpenAI-format image generation for the consume log.
+	ContextKeyImageRequestSnapshot ContextKey = "image_request_snapshot"
+	// ContextKeyImageResultURLs holds the result image URLs (http/https) the
+	// upstream returned for an image generation.
+	ContextKeyImageResultURLs ContextKey = "image_result_urls"
 )
