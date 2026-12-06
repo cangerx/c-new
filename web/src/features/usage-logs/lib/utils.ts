@@ -267,7 +267,7 @@ export async function fetchLogsByCategory(
 
   const paramsWithFilter = {
     ...baseParams,
-    ...(logCategory === 'drawing'
+    ...(logCategory === 'drawing' && config.drawingSource !== 'image'
       ? { mj_id: searchParams.filter as string | undefined }
       : {}),
     ...(logCategory === 'task'

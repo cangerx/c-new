@@ -63,6 +63,8 @@ export interface CommonLogFilters extends CommonFilters {
  */
 export interface DrawingLogFilters extends CommonFilters {
   mjId?: string
+  /** 图像生成子 Tab：按模型名筛选（替代 MJ 任务 ID）。 */
+  model?: string
 }
 
 /**

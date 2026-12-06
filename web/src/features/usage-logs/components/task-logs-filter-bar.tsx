@@ -39,6 +39,8 @@ type TaskLikeLogCategory = Extract<LogCategory, 'drawing' | 'task'>
 type TaskLogsFilters = DrawingLogFilters | TaskLogFilters
 
 interface TaskLogsFilterBarProps<TData> {
+  /** 绘图页图像生成子 Tab：过滤器换为模型名，隐藏 MJ 任务 ID。 */
+  imageSource?: boolean
   table: Table<TData>
   logCategory: TaskLikeLogCategory
 }
@@ -89,23 +91,32 @@ export function TaskLogsFilterBar<TData>(props: TaskLogsFilterBarProps<TData>) {
         : {}),
     }
     const next: TaskLogsFilters =
-      props.logCategory === 'drawing'
+      props.imageSource
         ? {
             ...baseFilters,
-            ...(searchParams.filter ? { mjId: searchParams.filter } : {}),
+            ...(searchParams.model
+              ? { model: searchParams.model }
+              : {}),
           }
-        : {
-            ...baseFilters,
-            ...(searchParams.filter ? { taskId: searchParams.filter } : {}),
-          }
+        : props.logCategory === 'drawing'
+          ? {
+              ...baseFilters,
+              ...(searchParams.filter ? { mjId: searchParams.filter } : {}),
+            }
+          : {
+              ...baseFilters,
+              ...(searchParams.filter ? { taskId: searchParams.filter } : {}),
+            }
 
     setFilters(next)
   }, [
     props.logCategory,
+    props.imageSource,
     searchParams.startTime,
     searchParams.endTime,
     searchParams.channel,
     searchParams.filter,
+    searchParams.model,
   ])
 
   const handleChange = useCallback(
@@ -116,17 +127,19 @@ export function TaskLogsFilterBar<TData>(props: TaskLogsFilterBarProps<TData>) {
   )
 
   const handleApply = useCallback(() => {
-    const filterParams = buildSearchParams(filters, props.logCategory)
+    const search = props.imageSource
+      ? { model: (filters as DrawingLogFilters).model || undefined }
+      : buildSearchParams(filters, props.logCategory)
     navigate({
       to: '/usage-logs/$section',
       params: { section: props.logCategory },
       search: {
-        ...filterParams,
+        ...search,
         page: 1,
       },
     })
     queryClient.invalidateQueries({ queryKey: ['logs'] })
-  }, [filters, navigate, props.logCategory, queryClient])
+  }, [filters, navigate, props.logCategory, props.imageSource, queryClient])
 
   const handleReset = useCallback(() => {
     const { start, end } = getDefaultTimeRange()
@@ -159,11 +172,15 @@ export function TaskLogsFilterBar<TData>(props: TaskLogsFilterBarProps<TData>) {
     [props.logCategory]
   )
 
-  const filterValue = getFilterValue(filters, props.logCategory)
+  const filterValue = props.imageSource
+    ? (filters as DrawingLogFilters).model || ''
+    : getFilterValue(filters, props.logCategory)
   const placeholder =
-    props.logCategory === 'drawing'
-      ? t('Filter by MjProxy task ID')
-      : t('Filter by task ID')
+    props.imageSource
+      ? t('Filter by model name')
+      : props.logCategory === 'drawing'
+        ? t('Filter by MjProxy task ID')
+        : t('Filter by task ID')
   const hasAdditionalFilters = !!filterValue || !!filters.channel
   const dateRangeFilter = (
     <LogsFilterField wide>
@@ -183,7 +200,11 @@ export function TaskLogsFilterBar<TData>(props: TaskLogsFilterBarProps<TData>) {
         aria-label={t('Task ID')}
         placeholder={placeholder}
         value={filterValue}
-        onChange={(e) => handleFilterChange(e.target.value)}
+        onChange={(e) =>
+          props.imageSource
+            ? handleChange('model' as keyof TaskLogsFilters, e.target.value)
+            : handleFilterChange(e.target.value)
+        }
         onKeyDown={handleKeyDown}
       />
     </LogsFilterField>

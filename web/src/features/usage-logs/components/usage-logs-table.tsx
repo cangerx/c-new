@@ -285,7 +285,11 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
                 </Button>
               </div>
             ) : null}
-            <TaskLogsFilterBar table={table} logCategory={logCategory} />
+            <TaskLogsFilterBar
+            table={table}
+            logCategory={logCategory}
+            imageSource={isDrawingImageSource}
+          />
           </div>
         )
       }
