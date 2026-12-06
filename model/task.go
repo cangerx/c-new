@@ -348,10 +348,9 @@ func TaskGetAllUserTask(userId int, startIdx int, num int, queryParams SyncTaskQ
 		query = query.Where("submit_time <= ?", queryParams.EndTimestamp)
 	}
 
-	// 获取数据
-	// Task lists never render the persisted upstream snapshot; the dashboard
-	// loads media through the artifacts endpoint instead.
-	err = query.Omit("channel_id", "data").Order("id desc").Limit(num).Offset(startIdx).Find(&tasks).Error
+	// 获取数据：任务详情弹窗需要展示脱敏后的上游返回与用户传参，
+	// 数据经 TaskModel2LogDto 在仪表盘边界统一脱敏后再输出。
+	err = query.Omit("channel_id").Order("id desc").Limit(num).Offset(startIdx).Find(&tasks).Error
 	if err != nil {
 		return nil
 	}
@@ -395,8 +394,8 @@ func TaskGetAllTasks(startIdx int, num int, queryParams SyncTaskQueryParams) []*
 		query = query.Where("submit_time <= ?", queryParams.EndTimestamp)
 	}
 
-	// 获取数据
-	err = query.Omit("data").Order("id desc").Limit(num).Offset(startIdx).Find(&tasks).Error
+	// 获取数据：同上，数据经 TaskModel2LogDto 脱敏后输出。
+	err = query.Order("id desc").Limit(num).Offset(startIdx).Find(&tasks).Error
 	if err != nil {
 		return nil
 	}

@@ -811,6 +811,7 @@ func executeTaskSubmissionWith(
 			videoRequest = request
 		}
 	}
+	task.Properties.Input = relay.BuildTaskRequestLogInput(c)
 	task.PrivateData.BillingContext = &model.TaskBillingContext{
 		ModelPrice:      relayInfo.PriceData.ModelPrice,
 		GroupRatio:      relayInfo.PriceData.GroupRatioInfo.GroupRatio,
