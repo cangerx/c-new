@@ -25,6 +25,7 @@ import { useTranslation } from 'react-i18next'
 import { buildSearchParams } from '../lib/filter'
 import { getDefaultTimeRange } from '../lib/utils'
 import type { DrawingLogFilters, LogCategory, TaskLogFilters } from '../types'
+import { Button } from '@/components/ui/button'
 import { CompactDateTimeRangePicker } from './compact-date-time-range-picker'
 import {
   LogsFilterField,
@@ -41,6 +42,9 @@ type TaskLogsFilters = DrawingLogFilters | TaskLogFilters
 interface TaskLogsFilterBarProps<TData> {
   /** 绘图页图像生成子 Tab：过滤器换为模型名，隐藏 MJ 任务 ID。 */
   imageSource?: boolean
+  /** 绘图页数据源切换（MJ 任务 / 图像生成），渲染在过滤器卡片内。 */
+  drawingSource?: 'mj' | 'image'
+  onDrawingSourceChange?: (source: 'mj' | 'image') => void
   table: Table<TData>
   logCategory: TaskLikeLogCategory
 }
@@ -222,6 +226,28 @@ export function TaskLogsFilterBar<TData>(props: TaskLogsFilterBarProps<TData>) {
 
   return (
     <LogsFilterToolbar
+      actionStart={
+        props.logCategory === 'drawing' && props.onDrawingSourceChange ? (
+          <div className='flex items-center gap-1 rounded-md border p-0.5'>
+            <Button
+              type='button'
+              variant={props.drawingSource === 'mj' ? 'secondary' : 'ghost'}
+              size='sm'
+              onClick={() => props.onDrawingSourceChange?.('mj')}
+            >
+              {t('MJ Tasks')}
+            </Button>
+            <Button
+              type='button'
+              variant={props.drawingSource === 'image' ? 'secondary' : 'ghost'}
+              size='sm'
+              onClick={() => props.onDrawingSourceChange?.('image')}
+            >
+              {t('Image Generation')}
+            </Button>
+          </div>
+        ) : null
+      }
       table={props.table}
       primaryFilters={
         <>

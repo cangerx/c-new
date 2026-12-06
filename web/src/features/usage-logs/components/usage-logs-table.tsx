@@ -18,7 +18,6 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
-import { Button } from '@/components/ui/button'
 import type { ColumnDef } from '@tanstack/react-table'
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -264,33 +263,13 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
         isCommon ? (
           <CommonLogsFilterBar table={table} />
         ) : (
-          <div className='flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between'>
-            {logCategory === 'drawing' ? (
-              <div className='flex items-center gap-1 rounded-md border p-0.5'>
-                <Button
-                  type='button'
-                  variant={drawingSource === 'mj' ? 'secondary' : 'ghost'}
-                  size='sm'
-                  onClick={() => setDrawingSource('mj')}
-                >
-                  {t('MJ Tasks')}
-                </Button>
-                <Button
-                  type='button'
-                  variant={drawingSource === 'image' ? 'secondary' : 'ghost'}
-                  size='sm'
-                  onClick={() => setDrawingSource('image')}
-                >
-                  {t('Image Generation')}
-                </Button>
-              </div>
-            ) : null}
-            <TaskLogsFilterBar
+          <TaskLogsFilterBar
             table={table}
             logCategory={logCategory}
             imageSource={isDrawingImageSource}
+            drawingSource={drawingSource}
+            onDrawingSourceChange={setDrawingSource}
           />
-          </div>
         )
       }
       renderRow={(row) => {
