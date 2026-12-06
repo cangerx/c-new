@@ -230,15 +230,18 @@ func TestTaskListsOmitPersistedSnapshot(t *testing.T) {
 
 	userTasks := model.TaskGetAllUserTask(task.UserId, 0, 10, model.SyncTaskQueryParams{})
 	require.Len(t, userTasks, 1)
-	assert.Empty(t, userTasks[0].Data)
+	assert.JSONEq(t, string(task.Data), string(userTasks[0].Data))
 	adminTasks := model.TaskGetAllTasks(0, 10, model.SyncTaskQueryParams{})
 	require.Len(t, adminTasks, 1)
-	assert.Empty(t, adminTasks[0].Data)
+	assert.JSONEq(t, string(task.Data), string(adminTasks[0].Data))
 	assert.Equal(t, task.TaskID, adminTasks[0].TaskID)
 
+	// 列表带出快照，仪表盘 DTO 对其脱敏：URL 隐藏、内容保留。
 	encoded, err := common.Marshal(tasksToDto(adminTasks, false, common.RoleAdminUser)[0])
 	require.NoError(t, err)
-	assert.Contains(t, string(encoded), `"data":null`)
+	assert.NotContains(t, string(encoded), `"data":null`)
+	assert.Contains(t, string(encoded), "[hidden upstream URL]")
+	assert.NotContains(t, string(encoded), "cdn.example")
 	assert.NotContains(t, string(encoded), `"result_discarded"`)
 
 	adminTasks[0].PrivateData.ResultDiscarded = true

@@ -329,7 +329,13 @@ func TestExecuteTaskSubmissionHonorsRouteRetainResult(t *testing.T) {
 			}
 			listed := model.TaskGetAllUserTask(1, 0, 10, model.SyncTaskQueryParams{})
 			require.Len(t, listed, 1)
-			assert.Empty(t, listed[0].Data, "task lists never select the snapshot column")
+			// 已保留的任务列表会选出快照列（详情弹窗渲染脱敏数据）；
+			// 丢弃的任务快照列为 NULL，列表自然为空。
+			if tc.wantDiscarded {
+				assert.Empty(t, listed[0].Data, "discarded snapshots stay out of the list")
+			} else {
+				assert.JSONEq(t, string(upstream), string(listed[0].Data), "retained snapshots reach the list")
+			}
 		})
 	}
 }

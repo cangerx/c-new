@@ -84,6 +84,12 @@ func VideoProxy(c *gin.Context) {
 			fmt.Sprintf("Task is not completed yet, current status: %s", task.Status))
 		return
 	}
+	// 上游响应自带可直连的成品地址（如厂商 OSS 签名 URL）时直接 302：
+	// 部分上游的内容代理很慢，本网关 60 秒响应头超时扛不住整段转发。
+	if direct := taskDirectMediaURL(task); direct != "" {
+		c.Redirect(http.StatusFound, direct)
+		return
+	}
 
 	var descriptor *relaychannel.TaskContentRequest
 	if taskHasPluginExecution(task) {
@@ -130,6 +136,28 @@ func VideoProxy(c *gin.Context) {
 	if err := proxyTaskMedia(c, task, descriptor); err != nil {
 		writeTaskMediaProxyError(c, err)
 	}
+}
+
+// taskDirectMediaURL extracts a directly fetchable result URL from the stored
+// upstream response (final_video_url / video_url / url members).
+func taskDirectMediaURL(task *model.Task) string {
+	if len(task.Data) == 0 {
+		return ""
+	}
+	var fields struct {
+		FinalVideoURL string `json:"final_video_url"`
+		URL           string `json:"url"`
+		VideoURL      string `json:"video_url"`
+	}
+	if err := common.Unmarshal(task.Data, &fields); err != nil {
+		return ""
+	}
+	for _, candidate := range []string{fields.FinalVideoURL, fields.URL, fields.VideoURL} {
+		if strings.HasPrefix(candidate, "http://") || strings.HasPrefix(candidate, "https://") {
+			return candidate
+		}
+	}
+	return ""
 }
 
 func proxyTaskMedia(c *gin.Context, task *model.Task, descriptor *relaychannel.TaskContentRequest) error {
